@@ -73,8 +73,8 @@ receiver's (`tools/make-test-identities.sh`) on every interface of the machine. 
   applies,
 - inside `ATSProbeHost`, an app with no ATS key,
 
-on the newest iOS simulator of Xcode 26 and of Xcode 27. Each prints `PROOF …` lines, which the
-job summary shows.
+on the newest iOS simulator of Xcode 26, and of Xcode 27 on `main` and every night (`docs/CI.md`).
+Each prints `PROOF …` lines, which the job summary shows.
 
 ### Results
 

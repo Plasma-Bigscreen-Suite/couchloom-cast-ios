@@ -20,6 +20,10 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>CouchloomAppGroup</key>
+	<string>group.io.github.plasmabigscreensuite.couchloomcast</string>
+	<key>CouchloomKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)io.github.plasmabigscreensuite.couchloomcast.shared</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSAppTransportSecurity</key>
@@ -31,13 +35,36 @@
 	<array>
 		<string>_couchloom-cast._tcp</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>The camera reads the pairing code on your TV. It is used only on that screen and nothing is uploaded.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Couchloom Cast finds and talks to your TV on your own network. Nothing leaves it.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>While you speak to your TV's assistant, your voice goes to your TV. The microphone is on only from your press until you finish.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemIconSystemImageName</key>
+			<string>appletvremote.gen4</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Remote</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>io.github.plasmabigscreensuite.couchloomcast.remote</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemIconSystemImageName</key>
+			<string>link</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Send a link</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>io.github.plasmabigscreensuite.couchloomcast.send-link</string>
+		</dict>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

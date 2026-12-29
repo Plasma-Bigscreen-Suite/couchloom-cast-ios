@@ -8,8 +8,9 @@ Everything stays on your network. The app talks to the TV directly over TLS, che
 certificate against the identity it learned at pairing, and uses no account, no cloud service, no
 analytics and no third-party SDK.
 
-**Status:** the foundation is in place (the package, the connection to a TV and its proofs, CI).
-The app shows a welcome screen and nothing else yet, and nothing is installable.
+**Status:** the foundation is in place (the package, the connection to a TV and its proofs, the
+Keychain, discovery, microphone and camera behind the app, CI). The app shows a welcome screen and
+nothing else yet, and nothing is installable.
 
 The Android app is [couchloom-cast-android](https://github.com/Plasma-Bigscreen-Suite/couchloom-cast-android).
 Mirroring an iPhone's screen needs no app: the TV takes AirPlay.
@@ -35,6 +36,12 @@ accepts it only when its public key has the pin learned at pairing, and sends it
 after that. `docs/TRANSPORT.md` has the details, the App Transport Security setting and the tests
 that prove them.
 
+## What it asks for
+
+The local network (to reach the TV), the camera (only to read the pairing code) and the microphone
+(only while you speak to the TV's assistant). Photos are picked in the system's own picker, which
+needs no permission. It asks for nothing else and runs nothing in the background.
+
 ## Contract fixtures
 
 `contract/` is a stamped copy of the receiver's fixtures and contract. Refresh it with
@@ -43,7 +50,8 @@ that prove them.
 
 ## Layout
 
-`Sources/` the package's modules · `App/` the app target · `Tests/` by level · `contract/` the
+`Sources/` the package's modules · `App/` the app target · `ShareExtension/` "Cast to TV" in the share
+sheet · `Tests/` by level · `contract/` the
 receiver's contract · `tools/` scripts · `docs/` architecture, transport, CI, coverage, signing and
 the checks that need a real device.
 

@@ -4,3 +4,5 @@
 #
 # Every line is also listed in docs/COVERAGE.md. Put the logic behind a seam and test it with a
 # fake first; only what is left (the call into the microphone, the camera) belongs here.
+Sources/CouchloomPlatform/SystemAudioInput.swift    # AVAudioSession and AVAudioEngine: the simulator on a CI machine has no microphone
+Sources/CouchloomPlatform/SystemQRCamera.swift      # AVCaptureSession: the simulator has no camera
