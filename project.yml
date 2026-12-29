@@ -41,6 +41,9 @@ targets:
     platform: iOS
     sources:
       - path: Tests/Component/TransportComponentTests
+      # Tests that need the app around them (its Info.plist, the Keychain): every folder here.
+      - path: Tests/Hosted
+        optional: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.plasmabigscreensuite.couchloomcast.hostedtests

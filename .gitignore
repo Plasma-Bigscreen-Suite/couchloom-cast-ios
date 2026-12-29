@@ -22,3 +22,6 @@ xcuserdata/
 
 # Test output
 /ci-out/
+
+# Python
+__pycache__/

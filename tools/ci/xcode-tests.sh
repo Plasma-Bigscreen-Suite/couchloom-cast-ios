@@ -49,6 +49,8 @@ fi
 
 python3 tools/ci/xcresult_junit.py "$bundle" "$results/$scheme.xml" || status=1
 if [ "$coverage" = coverage ]; then
-  python3 tools/ci/xccov_lcov.py "$bundle" "$root" "$lcov/lcov-$scheme.info" || status=1
+  python3 tools/ci/xccov_lcov.py "$bundle" "$root" "$lcov/lcov-$scheme.info" \
+    && python3 tools/ci/coverage_excludes.py tools/ci/coverage-excludes.txt "$lcov/lcov-$scheme.info" \
+    || status=1
 fi
 exit "$status"

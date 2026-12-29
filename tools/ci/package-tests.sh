@@ -45,4 +45,5 @@ if [ "${#objects[@]}" -eq 0 ]; then echo "no test binary under $bin" >&2; exit 1
 xcrun llvm-cov export -format=lcov -instr-profile "$bin/codecov/default.profdata" "${objects[@]}" \
   -ignore-filename-regex '(/\.build/|/Tests/|/contract/)' \
   | sed "s|^SF:$root/|SF:|" > "$coverage/lcov-$level.info"
+python3 tools/ci/coverage_excludes.py tools/ci/coverage-excludes.txt "$coverage/lcov-$level.info"
 grep -q '^SF:Sources/' "$coverage/lcov-$level.info" || { echo "no coverage of Sources/ was written" >&2; exit 1; }

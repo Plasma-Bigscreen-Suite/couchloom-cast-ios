@@ -26,9 +26,11 @@ env:
   XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
 
 jobs:
+  # swift-format is part of the Swift toolchain of the runner image. Linux, because macOS runners are
+  # scarce and this needs none.
   lint:
     name: Lint
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
@@ -37,52 +39,23 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # swift-format is part of the Swift toolchain, so its version is the runner's Xcode.
       - name: swift-format
         run: |
-          swift format --version
+          swift --version
           swift format lint --strict --recursive Sources Tests App contract/ContractFiles.swift Package.swift
       - name: Shell and Python scripts
         run: |
           for script in tools/*.sh tools/ci/*.sh; do bash -n "$script"; done
           python3 -m py_compile tools/ci/*.py
 
-  # The Swift package on macOS: what a developer runs with tools/test.sh.
-  package:
-    name: Package (macOS)
-    runs-on: macos-26
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Toolchain
-        run: |
-          xcodebuild -version
-          swift --version
-      - name: Unit tests
-        uses: shreyasajj/ci/actions/test-level@latest
-        with:
-          level: unit
-          id: macos-unit
-          command: tools/ci/package-tests.sh unit
-      - name: Component tests
-        if: always()
-        uses: shreyasajj/ci/actions/test-level@latest
-        with:
-          level: component
-          id: macos-component
-          command: tools/ci/package-tests.sh component
-
-  # The iOS simulator, on the newest iOS of two Xcode generations: the package's tests, the
-  # transport proofs inside the app and inside an app without ATS keys, and the UI tests.
-  simulator:
-    name: iOS simulator (${{ matrix.os }})
+  # One macOS job for each of two Xcode generations (macOS runners are scarce, so not more): the
+  # package's tests on macOS, what a developer runs with tools/test.sh; then, on the newest iOS
+  # simulator, the package's tests again, the transport proofs inside the app and inside an app
+  # without ATS keys, and the UI tests.
+  apple:
+    name: Apple (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 75
     permissions:
       contents: read
     strategy:
@@ -94,10 +67,27 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Choose a simulator
-        id: simulator
+      - name: Toolchain
         run: |
           xcodebuild -version
+          swift --version
+      - name: Unit tests on macOS
+        uses: shreyasajj/ci/actions/test-level@latest
+        with:
+          level: unit
+          id: macos-unit-${{ matrix.os }}
+          command: tools/ci/package-tests.sh unit
+      - name: Component tests on macOS
+        if: always()
+        uses: shreyasajj/ci/actions/test-level@latest
+        with:
+          level: component
+          id: macos-component-${{ matrix.os }}
+          command: tools/ci/package-tests.sh component
+      - name: Choose a simulator
+        id: simulator
+        if: always()
+        run: |
           picked=$(xcrun simctl list devices available -j | python3 tools/ci/pick-simulator.py)
           IFS=$'\t' read -r udid name system <<< "$picked"
           echo "Simulator: $name, iOS $system ($udid)"
@@ -177,7 +167,7 @@ jobs:
           if-no-files-found: warn
 
   report:
-    needs: [lint, package, simulator]
+    needs: [lint, apple]
     if: always()
     permissions:
       contents: read
