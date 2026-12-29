@@ -1,0 +1,325 @@
+import CouchloomCore
+import CouchloomTestSupport
+import CouchloomTransport
+import Foundation
+import Testing
+
+/// The proofs the app's connection to a TV rests on (docs/TRANSPORT.md). The server is the
+/// loopback server of the test support, with a certificate shaped like a receiver's; the client is
+/// the app's own transport. CI runs these inside the app on the iOS simulator, where the app's
+/// Info.plist and App Transport Security apply, inside a second app with no ATS keys at all, and
+/// as package tests on macOS and on the simulator.
+@Suite(.serialized) struct TransportProofTests {
+    static let token = "test-device-token-0123456789"
+    static let lanAddress = localInterfaceAddresses().first
+
+    /// Starts a server and gives the test a transport to it.
+    private func withServer<Result: Sendable>(
+        identity: TestIdentity = .tvA, address: String = "127.0.0.1",
+        trust: ReceiverTrust = .pinned(TestIdentity.tvA.pin, bearerToken: TransportProofTests.token),
+        handler: @escaping LoopbackServer.Handler,
+        _ body: (URLSessionReceiverTransport, LoopbackServer) async throws -> Result
+    ) async throws -> Result {
+        let server = try LoopbackServer(identity: identity, handler: handler)
+        let port = try await server.start()
+        let transport = URLSessionReceiverTransport(address: address, port: port, trust: trust)
+        defer {
+            transport.invalidate()
+            server.stop()
+        }
+        return try await body(transport, server)
+    }
+
+    private static let info: LoopbackServer.Handler = { _ in
+        .http(
+            status: 200, headers: ["Content-Type": "application/json"],
+            body: (try? ContractFixtures.value("responses/info.json")) ?? Data())
+    }
+
+    // MARK: (a) a self-signed certificate, by IP address, accepted only by its pin
+
+    @Test func environment() {
+        let ats = Bundle.main.object(forInfoDictionaryKey: "NSAppTransportSecurity")
+        let system = ProcessInfo.processInfo.operatingSystemVersionString
+        print("PROOF environment: host \(Bundle.main.bundleIdentifier ?? "none (not hosted in an app)"),")
+        print("PROOF environment: NSAppTransportSecurity \(ats.map { "\($0)" } ?? "absent"), \(system)")
+        print("PROOF environment: non-loopback IPv4 \(Self.lanAddress == nil ? "none" : "present")")
+    }
+
+    @Test func pinnedHTTPSByLoopbackAddress() async throws {
+        let response = try await withServer(handler: Self.info) { transport, _ in
+            try await transport.send(HTTPRequest(path: "/api/v1/info"))
+        }
+        #expect(response.status == 200)
+        #expect(response.headers["content-type"] == "application/json")
+        #expect(response.body == (try ContractFixtures.value("responses/info.json")))
+        #expect(response.peerPin == TestIdentity.tvA.pin)
+        print("PROOF a1: HTTPS to 127.0.0.1 with a pinned self-signed certificate: connected")
+    }
+
+    @Test(.enabled(if: TransportProofTests.lanAddress != nil, "this machine has no non-loopback IPv4 address"))
+    func pinnedHTTPSByNetworkAddress() async throws {
+        let address = try #require(Self.lanAddress)
+        let response = try await withServer(address: address, handler: Self.info) { transport, _ in
+            try await transport.send(HTTPRequest(path: "/api/v1/info"))
+        }
+        #expect(response.status == 200)
+        #expect(response.peerPin == TestIdentity.tvA.pin)
+        print("PROOF a2: HTTPS to this machine's network address (private IPv4, not loopback): connected")
+    }
+
+    @Test func anotherCertificateIsRefusedAndNothingIsSent() async throws {
+        try await withServer(identity: .tvB, handler: Self.info) { transport, server in
+            await #expect(throws: TransportError.identityMismatch(presented: TestIdentity.tvB.pin)) {
+                try await transport.send(HTTPRequest(method: "POST", path: "/api/v1/commands", body: Data("{}".utf8)))
+            }
+            await #expect(throws: TransportError.identityMismatch(presented: TestIdentity.tvB.pin)) {
+                _ = try await transport.connect(path: "/api/v1/events")
+            }
+            #expect(server.requests.isEmpty)
+        }
+        print("PROOF a3: a server with another key is refused before any request or token is sent")
+    }
+
+    @Test func withoutThePinTheSystemRefusesTheCertificate() async throws {
+        let server = try LoopbackServer(identity: .tvA, handler: Self.info)
+        let port = try await server.start()
+        defer { server.stop() }
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let url = try #require(URL(string: "https://127.0.0.1:\(port)/api/v1/info"))
+        do {
+            _ = try await session.data(from: url)
+            Issue.record("a session without the pinning delegate accepted the self-signed certificate")
+        } catch {
+            let code = (error as? URLError)?.code
+            print("PROOF a4: without the pinning delegate URLSession refuses the certificate (\(code?.rawValue ?? 0))")
+            #expect(
+                code == .serverCertificateUntrusted || code == .secureConnectionFailed
+                    || code == .appTransportSecurityRequiresSecureConnection)
+        }
+        #expect(server.requests.isEmpty)
+    }
+
+    @Test func firstContactReportsTheKeyAndSendsNoCredential() async throws {
+        let response = try await withServer(identity: .tvB, trust: .firstContact, handler: Self.info) {
+            transport, server in
+            let response = try await transport.send(HTTPRequest(path: "/api/v1/info"))
+            #expect(server.requests.first?.headers["authorization"] == nil)
+            return response
+        }
+        #expect(response.peerPin == TestIdentity.tvB.pin)
+    }
+
+    @Test func aRedirectIsNotFollowed() async throws {
+        try await withServer(handler: { request in
+            request.path == "/api/v1/state"
+                ? .http(status: 302, headers: ["Location": "/api/v1/info"]) : .http(status: 200)
+        }) { transport, server in
+            let response = try await transport.send(HTTPRequest(path: "/api/v1/state"))
+            #expect(response.status == 302)
+            #expect(response.headers["location"] == "/api/v1/info")
+            #expect(server.requests.map(\.path) == ["/api/v1/state"])
+        }
+    }
+
+    @Test func aRequestCarriesItsMethodHeadersAndBody() async throws {
+        try await withServer(handler: { request in
+            .http(status: 409, body: request.body)
+        }) { transport, server in
+            let body = Data(#"{"key":"ok"}"#.utf8)
+            let response = try await transport.send(
+                HTTPRequest(
+                    method: "POST", path: "/api/v1/remote", headers: ["Content-Type": "application/json"], body: body,
+                    timeout: 5))
+            #expect(response.status == 409)
+            #expect(response.body == body)
+            let seen = try #require(server.requests.first)
+            #expect(seen.method == "POST" && seen.path == "/api/v1/remote" && seen.body == body)
+            #expect(seen.headers["content-type"] == "application/json")
+            #expect(seen.headers["accept"] == "application/json")
+            #expect(seen.headers["authorization"] == "Bearer \(Self.token)")
+        }
+    }
+
+    @Test func aTVThatIsNotThereIsUnreachable() async throws {
+        let server = try LoopbackServer(identity: .tvA, handler: Self.info)
+        let port = try await server.start()
+        server.stop()
+        try await Task.sleep(for: .milliseconds(200))
+        let transport = URLSessionReceiverTransport(address: "127.0.0.1", port: port, trust: .firstContact)
+        defer { transport.invalidate() }
+        do {
+            _ = try await transport.send(HTTPRequest(path: "/api/v1/info"))
+            Issue.record("a closed port answered")
+        } catch let error as TransportError {
+            guard case .unreachable = error else {
+                Issue.record("expected unreachable, got \(error)")
+                return
+            }
+        }
+        do {
+            _ = try await transport.connect(path: "/api/v1/events")
+            Issue.record("a closed port took a WebSocket")
+        } catch let error as TransportError {
+            guard case .unreachable = error else {
+                Issue.record("expected unreachable, got \(error)")
+                return
+            }
+        }
+    }
+
+    @Test func aSlowTVTimesOut() async throws {
+        try await withServer(handler: { _ in
+            try? await Task.sleep(for: .seconds(3))
+            return .http(status: 200)
+        }) { transport, _ in
+            await #expect(throws: TransportError.timedOut) {
+                try await transport.send(HTTPRequest(path: "/api/v1/info", timeout: 0.5))
+            }
+        }
+    }
+
+    @Test func anInvalidatedTransportSendsNothing() async throws {
+        try await withServer(handler: Self.info) { transport, server in
+            transport.invalidate()
+            await #expect(throws: TransportError.cancelled) {
+                try await transport.send(HTTPRequest(path: "/api/v1/info"))
+            }
+            await #expect(throws: TransportError.cancelled) { _ = try await transport.connect(path: "/api/v1/events") }
+            #expect(server.requests.isEmpty)
+        }
+    }
+
+    @Test func aPathMustBeAPath() async throws {
+        try await withServer(handler: Self.info) { transport, server in
+            await #expect(throws: TransportError.self) { try await transport.send(HTTPRequest(path: "api/v1/info")) }
+            #expect(server.requests.isEmpty)
+        }
+    }
+
+    @Test func theFactoryMakesThisTransport() {
+        let transport = URLSessionTransportFactory().transport(address: "127.0.0.1", port: 8771, trust: .firstContact)
+        defer { transport.invalidate() }
+        #expect(transport is URLSessionReceiverTransport)
+    }
+
+    // MARK: (b) the Authorization header on a WebSocket upgrade
+
+    @Test func theBearerTokenArrivesOnAWebSocketUpgrade() async throws {
+        try await withServer(handler: { _ in
+            .webSocket { socket in
+                await socket.send(text: #"{"type":"snapshot"}"#)
+                await socket.send(binary: Data([1, 2, 3]))
+                if case .text(let text) = await socket.receive() { await socket.send(text: "echo \(text)") }
+                if case .binary(let data) = await socket.receive() { await socket.send(binary: data + data) }
+                await socket.close(code: 1000)
+            }
+        }) { transport, server in
+            let socket = try await transport.connect(path: "/api/v1/assist/session")
+            let upgrade = try #require(server.requests.first)
+            #expect(upgrade.path == "/api/v1/assist/session")
+            #expect(upgrade.headers["upgrade"]?.lowercased() == "websocket")
+            #expect(upgrade.headers["authorization"] == "Bearer \(Self.token)")
+            #expect(try await socket.receive() == .text(#"{"type":"snapshot"}"#))
+            #expect(try await socket.receive() == .binary(Data([1, 2, 3])))
+            try await socket.send(.text("start"))
+            #expect(try await socket.receive() == .text("echo start"))
+            let audio = Data(repeating: 7, count: VoiceAudioFormat.frameBytes)
+            try await socket.send(.binary(audio))
+            #expect(try await socket.receive() == .binary(audio + audio))
+            await #expect(throws: WebSocketClose(code: 1000, reason: "")) { _ = try await socket.receive() }
+        }
+        print("PROOF b: the Authorization bearer header is delivered on the WebSocket upgrade")
+    }
+
+    @Test(.enabled(if: TransportProofTests.lanAddress != nil, "this machine has no non-loopback IPv4 address"))
+    func aWebSocketConnectsByNetworkAddress() async throws {
+        let address = try #require(Self.lanAddress)
+        try await withServer(
+            address: address,
+            handler: { _ in
+                .webSocket { socket in
+                    await socket.send(text: "hello")
+                    await socket.close(code: 1000)
+                }
+            }
+        ) { transport, server in
+            let socket = try await transport.connect(path: "/api/v1/events")
+            #expect(try await socket.receive() == .text("hello"))
+            #expect(server.requests.first?.headers["authorization"] == "Bearer \(Self.token)")
+        }
+        print("PROOF a5: a WebSocket to this machine's network address with the pinned certificate: connected")
+    }
+
+    // MARK: (c) close codes and refused upgrades
+
+    @Test(arguments: [1000, 1001, 1008, 1009, 4401, 4403, 4408, 4409])
+    func theCloseCodeOfTheTVCanBeRead(code: Int) async throws {
+        let message = try String(decoding: ContractFixtures.value("voice/cancelled-revoked.json"), as: UTF8.self)
+        try await withServer(handler: { _ in
+            .webSocket { socket in
+                await socket.send(text: message)
+                await socket.close(code: code, reason: "bye")
+            }
+        }) { transport, _ in
+            let socket = try await transport.connect(path: "/api/v1/assist/session")
+            #expect(try await socket.receive() == .text(message))
+            do {
+                _ = try await socket.receive()
+                Issue.record("a message after the close frame")
+            } catch let close as WebSocketClose {
+                print(
+                    "PROOF c: the TV closed with \(code); the client read \(close.code.map(String.init) ?? "no code")")
+                #expect(close == WebSocketClose(code: code, reason: "bye"))
+            }
+        }
+    }
+
+    @Test func aConnectionThatBreaksOffHasNoCloseCode() async throws {
+        try await withServer(handler: { _ in
+            .webSocket { socket in await socket.send(text: "one") }
+        }) { transport, _ in
+            let socket = try await transport.connect(path: "/api/v1/events")
+            #expect(try await socket.receive() == .text("one"))
+            await #expect(throws: WebSocketClose(code: nil)) { _ = try await socket.receive() }
+            await #expect(throws: WebSocketClose(code: nil)) { try await socket.send(.text("late")) }
+        }
+    }
+
+    @Test(arguments: [401, 403, 429])
+    func aRefusedUpgradeShowsItsStatus(status: Int) async throws {
+        try await withServer(handler: { _ in
+            .http(
+                status: status, headers: status == 429 ? ["Retry-After": "7"] : [:],
+                body: Data(#"{"ok":false,"error":{"code":"unauthorized","message":"no"}}"#.utf8))
+        }) { transport, _ in
+            await #expect(throws: TransportError.upgradeRefused(status: status, retryAfter: status == 429 ? 7 : nil)) {
+                _ = try await transport.connect(path: "/api/v1/assist/session")
+            }
+        }
+        print("PROOF c: an upgrade refused with \(status) is seen as that status")
+    }
+
+    @Test func theClientCanCloseWithACode() async throws {
+        let seen = Seen()
+        try await withServer(handler: { _ in
+            .webSocket { socket in
+                await socket.send(text: "ready")
+                await seen.set(await socket.receive())
+            }
+        }) { transport, _ in
+            let socket = try await transport.connect(path: "/api/v1/events")
+            #expect(try await socket.receive() == .text("ready"))
+            await socket.close(code: 1000, reason: "done")
+            await #expect(throws: WebSocketClose.self) { _ = try await socket.receive() }
+            for _ in 0..<50 where await seen.frame == nil { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(await seen.frame == .close(1000))
+        }
+    }
+}
+
+private actor Seen {
+    var frame: ServerSocket.Frame?
+    func set(_ frame: ServerSocket.Frame?) { self.frame = frame }
+}

@@ -1,0 +1,6 @@
+# Source files left out of the coverage gate because only a device can run them. One per line:
+#
+#   <path from the repository root><tab or spaces># <the reason, one line>
+#
+# Every line is also listed in docs/COVERAGE.md. Put the logic behind a seam and test it with a
+# fake first; only what is left (the call into the microphone, the camera) belongs here.
