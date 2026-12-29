@@ -92,10 +92,21 @@ public protocol WebSocketConnection: Sendable {
     func receive() async throws -> WebSocketMessage
     /// Sends a close frame and ends the connection.
     func close(code: Int, reason: String?) async
+    /// Asks the peer for a sign of life and returns when it answered. Throws `WebSocketClose` when
+    /// the connection ends first. It has no timeout of its own and does not end by cancelling: a
+    /// caller that stops waiting closes the connection.
+    func ping() async throws
+}
+
+extension WebSocketConnection {
+    /// For a connection that cannot ask: it is taken to be alive until `receive` says otherwise.
+    public func ping() async throws {}
 }
 
 public protocol WebSocketTransport: Sendable {
     /// Opens a WebSocket. Throws `TransportError.upgradeRefused` when the TV answers with a status.
+    /// Cancelling the task throws `TransportError.cancelled` at once and leaves no socket open. One
+    /// that had opened by then is returned, and is the caller's to close.
     func connect(path: String) async throws -> any WebSocketConnection
 }
 

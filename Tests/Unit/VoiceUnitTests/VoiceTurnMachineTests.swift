@@ -546,6 +546,77 @@ struct VoiceTurnMachineTests {
         #expect(desk.isFinished)
     }
 
+    @Test func aDeadLinkIsNoticedWithinTenSeconds() throws {
+        var desk = try TurnDesk.speechSent()
+        #expect(desk.report.marks[.ready] == .milliseconds(100), "the last sign of life")
+        #expect(desk.now == .milliseconds(400))
+        desk.tvIsThere = false
+        desk.pass(9_699)
+        #expect(desk.count { $0 == .ping } == 1)
+        #expect(desk.problem == nil)
+        desk.pass(1)
+        #expect(desk.problem == VoiceProblem(.connectionLost, mayHaveBeenCarriedOut: true))
+        #expect(desk.said == ["start", "audio_end"], "no cancel: the request runs on")
+        #expect(desk.effects.contains(.closeSocket))
+        desk.on(.socketClosed(nil))
+        #expect(desk.isFinished)
+    }
+
+    @Test func aLinkThatDiesWhileListeningMeansNothingWasAsked() throws {
+        var desk = try TurnDesk.holdListening()
+        desk.tvIsThere = false
+        desk.speak(9_980)
+        #expect(desk.problem == nil)
+        desk.speak(20)
+        #expect(desk.problem == VoiceProblem(.connectionLost))
+        #expect(!desk.state.isRecording)
+        #expect(desk.said == ["start"])
+    }
+
+    @Test func aTVThatAnswersIsWaitedForAndAskedAgain() throws {
+        var desk = try TurnDesk.speechSent()
+        desk.pass(60_000)
+        #expect(desk.problem == nil)
+        #expect(desk.count { $0 == .ping } == 12)
+    }
+
+    @Test func whateverTheTVSaysIsASignOfLife() throws {
+        var desk = try TurnDesk.speechSent()
+        desk.tvIsThere = false
+        desk.pass(9_000)
+        #expect(desk.count { $0 == .ping } == 1)
+        try desk.hear("response")
+        desk.pass(9_999)
+        #expect(desk.count { $0 == .ping } == 2)
+        #expect(desk.problem == nil)
+        desk.on(.pong)
+        desk.pass(9_999)
+        #expect(desk.problem == nil)
+        desk.pass(1)
+        #expect(desk.problem == VoiceProblem(.connectionLost, mayHaveBeenCarriedOut: true))
+    }
+
+    /// iOS held the app; the answer waits to be read.
+    @Test func anAppThatDidNotRunAsksAgain() throws {
+        var machine = try TurnDesk.speechSent().machine
+        #expect(machine.handle(.tick, at: .seconds(6)) == [.ping])
+        #expect(machine.handle(.tick, at: .seconds(60)) == [.ping])
+        #expect(machine.state.phase == .processing)
+        _ = machine.handle(.tick, at: .seconds(65))
+        #expect(machine.state.outcome == .failed(VoiceProblem(.connectionLost, mayHaveBeenCarriedOut: true)))
+    }
+
+    @Test func theTVIsAskedOnlyDuringTheTurn() throws {
+        var early = try TurnDesk.text()
+        early.on(.socketOpen)
+        early.pass(9_000)
+        #expect(!early.effects.contains(.ping), "not before ready")
+        var over = try TurnDesk.speechSent()
+        try over.hear("result")
+        over.pass(60_000)
+        #expect(!over.effects.contains(.ping))
+    }
+
     // MARK: Waiting
 
     @Test func everyWaitHasAnEnd() throws {

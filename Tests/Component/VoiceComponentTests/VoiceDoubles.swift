@@ -1,106 +1,6 @@
 import CouchloomCore
+import CouchloomTestSupport
 import Foundation
-
-/// A microphone the test speaks into. Like the real one it hands over what it still has when it is
-/// stopped, and then ends its stream.
-final class FakeMicrophone: MicrophoneCapture, @unchecked Sendable {
-    private let lock = NSLock()
-    private var stream: AsyncThrowingStream<Data, any Error>.Continuation?
-    private var early: [Data] = []
-    private var calls: [String] = []
-
-    private let answer: MicrophoneAuthorization
-    private let startError: MicrophoneError?
-    /// Still in the recorder when it is stopped.
-    private let last: Data?
-    let authorizing = Gate()
-    let starting = Gate()
-    let stopping = Gate()
-
-    init(_ answer: MicrophoneAuthorization = .granted, startError: MicrophoneError? = nil, last: Data? = nil) {
-        self.answer = answer
-        self.startError = startError
-        self.last = last
-    }
-
-    /// `start` and `stop`, in the order they came.
-    var log: [String] { lock.withLock { calls } }
-    var isOn: Bool { lock.withLock { stream != nil } }
-
-    /// Sound, now or as soon as the recorder runs.
-    func hear(_ sound: Data) {
-        lock.withLock { if let stream { stream.yield(sound) } else { early.append(sound) } }
-    }
-
-    func end(_ error: MicrophoneError?) {
-        lock.withLock { stream }?.finish(throwing: error)
-    }
-
-    func authorization() async -> MicrophoneAuthorization {
-        await authorizing.pass()
-        return answer
-    }
-
-    func requestAuthorization() async -> Bool {
-        lock.withLock { calls.append("request") }
-        return answer == .granted
-    }
-
-    func start() async throws -> AsyncThrowingStream<Data, any Error> {
-        lock.withLock { calls.append("start") }
-        await starting.pass()
-        if let startError { throw startError }
-        let (sound, continuation) = AsyncThrowingStream<Data, any Error>.makeStream()
-        lock.withLock {
-            stream = continuation
-            for piece in early { continuation.yield(piece) }
-            early = []
-        }
-        return sound
-    }
-
-    func stop() async {
-        let stream = lock.withLock {
-            calls.append("stop")
-            defer { self.stream = nil }
-            return self.stream
-        }
-        await stopping.pass()
-        if let last { stream?.yield(last) }
-        stream?.finish()
-    }
-}
-
-/// Lets everything pass until it is shut.
-final class Gate: @unchecked Sendable {
-    private let lock = NSLock()
-    private var isShut = false
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-
-    /// How many wait in front of it.
-    var queue: Int { lock.withLock { waiting.count } }
-
-    func shut() { lock.withLock { isShut = true } }
-
-    func open() {
-        let resumed = lock.withLock {
-            isShut = false
-            defer { waiting = [] }
-            return waiting
-        }
-        for waiter in resumed { waiter.resume() }
-    }
-
-    func pass() async {
-        await withCheckedContinuation { continuation in
-            let passes = lock.withLock {
-                if isShut { waiting.append(continuation) }
-                return !isShut
-            }
-            if passes { continuation.resume() }
-        }
-    }
-}
 
 /// A TV without a network: hands out sockets the test answers on.
 final class FakeTV: WebSocketTransport, @unchecked Sendable {
@@ -129,6 +29,10 @@ final class FakeSocket: WebSocketConnection, @unchecked Sendable {
     private let tv: AsyncThrowingStream<WebSocketMessage, any Error>.Continuation
     /// The network, as far as it takes what is sent.
     let network = Gate()
+    /// The TV's answers to pings.
+    let pongs = Gate()
+    var pings: Int { lock.withLock { asked } }
+    private var asked = 0
 
     init() { (incoming, tv) = AsyncThrowingStream.makeStream() }
 
@@ -160,6 +64,11 @@ final class FakeSocket: WebSocketConnection, @unchecked Sendable {
     func receive() async throws -> WebSocketMessage {
         for try await message in incoming { return message }
         throw WebSocketClose(code: nil)
+    }
+
+    func ping() async throws {
+        lock.withLock { asked += 1 }
+        await pongs.pass()
     }
 
     func close(code: Int, reason: String?) async {

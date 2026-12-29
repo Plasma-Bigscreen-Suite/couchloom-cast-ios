@@ -12,6 +12,8 @@ struct TurnDesk {
     /// Everything but the states, in order.
     private(set) var effects: [VoiceTurnMachine.Effect] = []
     private(set) var states: [VoiceTurnState] = []
+    /// Whether the TV answers pings, at once.
+    var tvIsThere = true
 
     init(
         destination: VoiceDestination = .tv, newConversation: Bool = false, optIn: Bool = true,
@@ -24,6 +26,7 @@ struct TurnDesk {
     mutating func on(_ event: VoiceTurnMachine.Event) {
         for effect in machine.handle(event, at: now) {
             if case .show(let state) = effect { states.append(state) } else { effects.append(effect) }
+            if effect == .ping, tvIsThere { on(.pong) }
         }
     }
 
