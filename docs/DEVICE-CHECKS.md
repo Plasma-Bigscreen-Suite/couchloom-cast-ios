@@ -1,8 +1,9 @@
 # Checks on a real device
 
-What CI cannot show: it has the iOS simulator only (iOS 26; iOS 27 after the merge), no radio, no microphone, no
-camera, no local network privacy prompt and no other VLAN. Every row is **untested-on-device** until
-someone runs it and writes the date, the device and the iOS version next to it.
+What CI cannot show: it has the iOS simulator only (iOS 26 on pull requests, iOS 27 on `main`), no
+radio, no microphone, no camera, no local network privacy prompt and no other VLAN. Every row is
+**untested-on-device** until someone runs it and writes the date, the device and the iOS version next
+to it.
 
 ## Network and security
 
