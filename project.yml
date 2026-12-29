@@ -32,18 +32,57 @@ targets:
         PRODUCT_NAME: CouchloomCast
         INFOPLIST_FILE: App/Info.plist
         GENERATE_INFOPLIST_FILE: "NO"
+        CODE_SIGN_ENTITLEMENTS: App/CouchloomCast.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     dependencies:
+      # Embedded in the app (PlugIns/).
+      - target: ShareExtension
+      - package: CouchloomCast
+        product: CouchloomCore
+      - package: CouchloomCast
+        product: CouchloomTransport
+      - package: CouchloomCast
+        product: CouchloomPlatform
+      - package: CouchloomCast
+        product: CouchloomFeatures
       - package: CouchloomCast
         product: CouchloomUI
-  # The transport proofs, run inside the app so that its Info.plist applies.
+  # "Cast to TV" in the share sheet. It links what the app links, so its sources need no edit here.
+  ShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.plasmabigscreensuite.couchloomcast.share
+        PRODUCT_NAME: ShareExtension
+        INFOPLIST_FILE: ShareExtension/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        CODE_SIGN_ENTITLEMENTS: ShareExtension/ShareExtension.entitlements
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+    dependencies:
+      - package: CouchloomCast
+        product: CouchloomCore
+      - package: CouchloomCast
+        product: CouchloomTransport
+      - package: CouchloomCast
+        product: CouchloomPlatform
+      - package: CouchloomCast
+        product: CouchloomShare
+      - package: CouchloomCast
+        product: CouchloomFeatures
+      - package: CouchloomCast
+        product: CouchloomUI
+  # The tests that need the app around them: the transport proofs, so that its Info.plist applies,
+  # and Tests/Hosted (the Keychain, the app group, the composition root, the rendered screens).
   CouchloomCastHostedTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - path: Tests/Component/TransportComponentTests
-      # Tests that need the app around them (its Info.plist, the Keychain): every folder here.
       - path: Tests/Hosted
-        optional: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.plasmabigscreensuite.couchloomcast.hostedtests
@@ -55,18 +94,29 @@ targets:
       - package: CouchloomCast
         product: CouchloomTransport
       - package: CouchloomCast
+        product: CouchloomPlatform
+      - package: CouchloomCast
+        product: CouchloomUI
+      - package: CouchloomCast
         product: CouchloomTestSupport
   CouchloomCastUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
       - path: Tests/UI/CouchloomCastUITests
+      # What a test tells the app to start with, the same type on both sides.
+      - path: App/UITesting/UITestScenario.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.plasmabigscreensuite.couchloomcast.uitests
         GENERATE_INFOPLIST_FILE: "YES"
     dependencies:
       - target: CouchloomCast
+      - package: CouchloomCast
+        product: CouchloomCore
+      # The receiver a UI test starts in its own process.
+      - package: CouchloomCast
+        product: CouchloomTestSupport
   # The same proofs inside an app without any ATS key.
   ATSProbeHost:
     type: application
