@@ -121,7 +121,7 @@ public final class ServerSocket: Sendable {
         _ = await reader.write(Self.frame(opcode: 0x8, payload: payload))
         let reader = self.reader
         await withTaskGroup(of: Void.self) { group in
-            group.addTask { while let frame = await self.receive(), case .close = frame { return } }
+            group.addTask { while let frame = await self.receive() { if case .close = frame { return } } }
             group.addTask {
                 try? await Task.sleep(for: .seconds(1))
                 reader.cancel()

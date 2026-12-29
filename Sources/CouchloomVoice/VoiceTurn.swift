@@ -150,6 +150,9 @@ public final class VoiceTurn: @unchecked Sendable {
             opening = Task { await converse(after: previous) }
         case .send(let message):
             outgoing.yield(message)
+        case .ping:
+            // One that fails is followed by the end of `receive`.
+            if let connection { Task { if (try? await connection.ping()) != nil { feed(.pong) } } }
         case .closeSocket:
             if let connection {
                 Task { await connection.close(code: 1000, reason: nil) }

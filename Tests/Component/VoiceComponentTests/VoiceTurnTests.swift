@@ -1,4 +1,5 @@
 import CouchloomCore
+import CouchloomTestSupport
 import Foundation
 import Testing
 
@@ -247,6 +248,34 @@ struct VoiceTurnTests {
         clock.pass(1000)
         try await until("the end") { turn.state.outcome != nil }
         #expect(turn.state.outcome == .failed(VoiceProblem(.microphoneUnavailable)))
+    }
+
+    /// Nothing says that the link is gone: no close, no error.
+    @Test func aSilentlyDeadLinkIsNoticedWithinTenSeconds() async throws {
+        let turn = turn(FakeMicrophone())
+        turn.send(try VoiceRequestText("lights off"))
+        try await until("start") { tv.sockets.first?.said == ["start"] }
+        let socket = tv.sockets[0]
+        socket.say(.text(#"{"type":"ready","state":"processing"}"#))
+        try await until("processing") { turn.state.phase == .processing }
+        for ping in 1...3 {
+            clock.pass(5000)
+            try await until("ping \(ping)") { socket.pings == ping }
+            // Its answer is taken once the turn waits to ask again and not for the answer.
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        socket.pongs.shut()
+        clock.pass(5000)
+        try await until("the last ping") { socket.pings == 4 }
+        #expect(turn.state.phase == .processing)
+        clock.pass(5000)
+        try await until("the end") { turn.state.outcome != nil }
+        #expect(turn.state.outcome == .failed(VoiceProblem(.connectionLost, mayHaveBeenCarriedOut: true)))
+        #expect(await turn.finished().outcome == "connectionLost")
+        #expect(socket.closes == [1000])
+        #expect(socket.said == ["start"], "neither sent again nor cancelled")
+        #expect(tv.asked.count == 1)
+        socket.pongs.open()
     }
 
     @Test func aTurnThatWasNeverBegunCanBeCancelled() async {
