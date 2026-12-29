@@ -7,19 +7,20 @@
 # Xcode project is generated: with a project in the folder xcodebuild no longer sees the package's
 # own scheme). The others are schemes of the generated project (project.yml). Results are JUnit XML
 # in CI_RESULTS_DIR, coverage is LCOV in CI_COVERAGE_DIR, the full log and the result bundle stay
-# in ci-out/xcode/.
+# in ci-out/xcode/. RUN_NAME names them instead of the scheme, for a scheme that runs twice.
 set -uo pipefail
 scheme=${1:?usage: xcode-tests.sh SCHEME SIMULATOR-ID [nocoverage]}
 simulator=${2:?usage: xcode-tests.sh SCHEME SIMULATOR-ID [nocoverage]}
 coverage=${3:-coverage}
+name=${RUN_NAME:-$scheme}
 root=$(cd "$(dirname "$0")/../.." && pwd)
-results=${CI_RESULTS_DIR:-$root/ci-out/xcode/results-$scheme}
-lcov=${CI_COVERAGE_DIR:-$root/ci-out/xcode/coverage-$scheme}
+results=${CI_RESULTS_DIR:-$root/ci-out/xcode/results-$name}
+lcov=${CI_COVERAGE_DIR:-$root/ci-out/xcode/coverage-$name}
 out="$root/ci-out/xcode"
-bundle="$out/$scheme.xcresult"
+bundle="$out/$name.xcresult"
 mkdir -p "$results" "$lcov" "$out"
 cd "$root"
-if [ -e "$bundle" ]; then mv "$bundle" "$out/$scheme.previous.$$.xcresult"; fi
+if [ -e "$bundle" ]; then mv "$bundle" "$out/$name.previous.$$.xcresult"; fi
 
 arguments=(-destination "id=$simulator" -resultBundlePath "$bundle"
   -derivedDataPath "$out/DerivedData" -skipPackagePluginValidation -skipMacroValidation)
@@ -38,19 +39,19 @@ else
   arguments+=(-project CouchloomCast.xcodeproj -scheme "$scheme")
 fi
 
-xcodebuild test "${arguments[@]}" > "$out/$scheme.log" 2>&1
+xcodebuild test "${arguments[@]}" > "$out/$name.log" 2>&1
 status=$?
-grep -E '^PROOF |Test run with|\*\* TEST|error:' "$out/$scheme.log" | sort -u | head -200
+grep -E '^PROOF |Test run with|\*\* TEST|error:' "$out/$name.log" | sort -u | head -200
 if [ "$status" -ne 0 ]; then
   echo "::group::xcodebuild log (last 200 lines)"
-  tail -n 200 "$out/$scheme.log"
+  tail -n 200 "$out/$name.log"
   echo "::endgroup::"
 fi
 
-python3 tools/ci/xcresult_junit.py "$bundle" "$results/$scheme.xml" || status=1
+python3 tools/ci/xcresult_junit.py "$bundle" "$results/$name.xml" || status=1
 if [ "$coverage" = coverage ]; then
-  python3 tools/ci/xccov_lcov.py "$bundle" "$root" "$lcov/lcov-$scheme.info" \
-    && python3 tools/ci/coverage_excludes.py tools/ci/coverage-excludes.txt "$lcov/lcov-$scheme.info" \
+  python3 tools/ci/xccov_lcov.py "$bundle" "$root" "$lcov/lcov-$name.info" \
+    && python3 tools/ci/coverage_excludes.py tools/ci/coverage-excludes.txt "$lcov/lcov-$name.info" \
     || status=1
 fi
 exit "$status"
