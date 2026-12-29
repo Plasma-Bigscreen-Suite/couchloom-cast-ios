@@ -15,6 +15,16 @@ public struct ErrorBody: Codable, Sendable, Equatable {
         public var code: ErrorCode
         public var message: String
     }
+
+    /// What cannot be read of the rest is left out: the code counts.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        error = try values.decode(Reason.self, forKey: .error)
+        queue = try? values.decode(PlayQueue.self, forKey: .queue)
+        revision = try? values.decode(Int.self, forKey: .revision)
+        problem = try? values.decode(Problem.self, forKey: .problem)
+        command = try? values.decode(CommandResult.self, forKey: .command)
+    }
 }
 
 /// `POST /pair/start`.

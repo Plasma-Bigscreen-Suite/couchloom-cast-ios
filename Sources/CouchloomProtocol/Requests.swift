@@ -95,7 +95,8 @@ public struct CastCommand: Codable, Sendable, Equatable {
     public var commandID: String
     public var tvID: String
     public var previewID: String
-    public var candidate: Int
+    /// Which of `Resolved.candidates`. Nil with an `ambiguous` one: somebody chooses at the TV.
+    public var candidate: Int?
     public var action: CastAction
     /// Nil: the TV decides.
     public var player: String?
@@ -105,7 +106,7 @@ public struct CastCommand: Codable, Sendable, Equatable {
     public var isPrivate: Bool
 
     public init(
-        commandID: String = CastCommand.newID(), tvID: String, previewID: String, candidate: Int = 0,
+        commandID: String = CastCommand.newID(), tvID: String, previewID: String, candidate: Int? = 0,
         action: CastAction, player: String? = nil, startTime: Double? = nil, rememberPlayer: Bool = false,
         isPrivate: Bool = false
     ) {
@@ -138,7 +139,7 @@ public struct CastCommand: Codable, Sendable, Equatable {
         try values.encode(commandID, forKey: .commandID)
         try values.encode(tvID, forKey: .tvID)
         try values.encode(previewID, forKey: .previewID)
-        try values.encode(candidate, forKey: .candidate)
+        try values.encodeIfPresent(candidate, forKey: .candidate)
         try values.encode(action, forKey: .action)
         try values.encodeIfPresent(player, forKey: .player)
         try values.encode(startTime, forKey: .startTime)
