@@ -108,7 +108,7 @@ import UIKit
 
     @Test func theRunningAppsSceneHandsItsActionOn() throws {
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-        let delegate = try #require(scene.delegate)
+        let delegate = try #require(scene.delegate as? any UIWindowSceneDelegate)
         var handled: Bool?
         delegate.windowScene?(scene, performActionFor: Self.item(QuickAction.remote.rawValue)) { handled = $0 }
         #expect(handled == true)

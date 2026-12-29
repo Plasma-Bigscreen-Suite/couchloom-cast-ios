@@ -1,6 +1,5 @@
 import Foundation
 import Security
-import Synchronization
 import Testing
 
 @testable import CouchloomPlatform
@@ -23,7 +22,7 @@ private final class FakeKeychain: KeychainItems {
         var failure: OSStatus?
     }
 
-    private let state = Mutex(State())
+    private let state = Locked(State())
 
     var items: [Key: Stored] { state.withLock { $0.items } }
 

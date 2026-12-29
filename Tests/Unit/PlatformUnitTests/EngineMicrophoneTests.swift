@@ -1,7 +1,6 @@
 @preconcurrency import AVFAudio
 import CouchloomCore
 import Foundation
-import Synchronization
 import Testing
 
 @testable import CouchloomPlatform
@@ -17,7 +16,7 @@ private final class FakeInput: AudioInput {
         var stops = 0
     }
 
-    private let state = Mutex(State())
+    private let state = Locked(State())
 
     var isOpen: Bool { state.withLock { $0.onBuffer != nil } }
     var starts: Int { state.withLock { $0.starts } }

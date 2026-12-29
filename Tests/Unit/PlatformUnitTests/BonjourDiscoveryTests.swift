@@ -1,7 +1,6 @@
 import CouchloomCore
 import Foundation
 import Network
-import Synchronization
 import Testing
 
 @testable import CouchloomPlatform
@@ -14,7 +13,7 @@ private final class FakeBrowser: ServiceBrowser {
         var runs = 0
     }
 
-    private let state = Mutex(State())
+    private let state = Locked(State())
     private let started: AsyncStream<AsyncStream<ServiceBrowserUpdate>.Continuation>
     private let starting: AsyncStream<AsyncStream<ServiceBrowserUpdate>.Continuation>.Continuation
 

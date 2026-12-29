@@ -1,7 +1,6 @@
 #if os(iOS)
     import AVFAudio
     import Foundation
-    import Synchronization
     import Testing
     import UIKit
 
@@ -9,7 +8,7 @@
 
     @Suite struct MicrophoneInterruptionsTests {
         private final class Count: Sendable {
-            let value = Mutex(0)
+            let value = Locked(0)
         }
 
         /// How often a recording is interrupted by one notification.
