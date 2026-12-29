@@ -331,6 +331,24 @@ struct VoiceSocketTests {
         #expect(tv.heard.types(0) == (afterTheSpeech ? ["start", "audio_end"] : ["start"]))
     }
 
+    @Test func aTurnGivenUpWhileItConnectsLetsGoAtOnce() async throws {
+        let held = Gate()
+        held.shut()
+        let tv = try await tv { _ in
+            await held.pass()
+            return .webSocket { socket in _ = await socket.receive() }
+        }
+        defer { tv.close() }
+        let (turn, _) = press(tv, Data())
+        try await until("the upgrade") { tv.server.requests.count == 1 }
+        turn.cancel()
+        let begun = ContinuousClock.now
+        #expect(await turn.finished().outcome == "cancelled")
+        #expect(ContinuousClock.now - begun < .milliseconds(1500), "not the two seconds of a silent TV")
+        held.open()
+        #expect(tv.server.requests.count == 1)
+    }
+
     @Test func anotherKeyGetsNothing() async throws {
         let tv = try await tv(pinnedTo: .tvB) { _ in .http(status: 500) }
         defer { tv.close() }

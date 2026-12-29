@@ -25,6 +25,8 @@ struct VoiceTurnMachine: Sendable {
         case received(String)
         /// Bytes of speech the network took.
         case sent(Int)
+        /// The TV answered a `ping`.
+        case pong
 
         /// Nothing happened but time.
         case tick
@@ -34,6 +36,7 @@ struct VoiceTurnMachine: Sendable {
         case startMicrophone, stopMicrophone
         case openSocket
         case send(WebSocketMessage)
+        case ping
         /// Close now, or give up opening.
         case closeSocket
         case show(VoiceTurnState)
@@ -60,6 +63,14 @@ struct VoiceTurnMachine: Sendable {
         static let ready = Duration.seconds(10)
         /// A little longer than the TV gives a whole session, so that its own reason wins.
         static let answer = Duration.seconds(205)
+        /// From `ready` on the TV is asked for a sign of life this long after its last one, and has
+        /// `pong` to answer, so a dead link is noticed within 10 s. A TV on the same network answers
+        /// within milliseconds; five seconds let a phone change its access point or a radio wake up.
+        /// The Android app uses the same times.
+        static let ping = Duration.seconds(5)
+        static let pong = Duration.seconds(5)
+        /// An alarm later than this means that the app itself was not running.
+        static let lateness = Duration.seconds(1)
         /// For the TV to close the socket after the turn.
         static let close = Duration.seconds(2)
         /// With a tap the TV takes this much more than it listens for, and it never takes 90 s.
@@ -72,6 +83,8 @@ struct VoiceTurnMachine: Sendable {
         case tap, tail, drain, silence
         /// The TV's next step: open, `ready`, the answer. Each replaces the one before.
         case tv
+        /// The next question for a sign of life, and the wait for its answer.
+        case ping, pong
         case close
     }
 
@@ -174,7 +187,9 @@ struct VoiceTurnMachine: Sendable {
         case .microphoneStarted: report.mark(.recording, at: now)
         case .sound(let piece): take(piece, now)
         case .microphoneEnded(let error): microphoneEnded(error, now)
+        case .pong: heardFromTV(now)
         case .received(let message):
+            heardFromTV(now)
             if let message = VoiceIncoming(message) { received(message, now) }
         case .sent(let bytes): waiting -= bytes
         }
@@ -191,6 +206,10 @@ struct VoiceTurnMachine: Sendable {
             case .drain: speechComplete(now)
             case .silence: fail(VoiceProblem(.microphoneUnavailable), now)
             case .tv: tvIsLate(now)
+            case .ping: ping(now)
+            // The answer may have come while the app was not running: ask again.
+            case .pong where now - due > Limit.lateness: ping(now)
+            case .pong: linkIsDead(now)
             case .close:
                 effects.append(.closeSocket)
                 socket = .gone
@@ -202,6 +221,24 @@ struct VoiceTurnMachine: Sendable {
     /// Nobody is kept waiting any longer, but the TV is told in case it is still at it.
     private mutating func tvIsLate(_ now: Duration) {
         fail(VoiceProblem(mayBeCarriedOut ? .timeout : .offline), now)
+    }
+
+    private mutating func ping(_ now: Duration) {
+        timers[.pong] = now + Limit.pong
+        effects.append(.ping)
+    }
+
+    private mutating func heardFromTV(_ now: Duration) {
+        guard ready else { return }
+        timers[.pong] = nil
+        timers[.ping] = now + Limit.ping
+    }
+
+    /// Like a broken socket, which is what the TV sees too: speech it was still hearing is dropped, and
+    /// a request that is out runs on. No `cancel`, because that request may well be carried out.
+    private mutating func linkIsDead(_ now: Duration) {
+        end(.failed(VoiceProblem(.connectionLost, mayHaveBeenCarriedOut: mayBeCarriedOut)), tellTV: false, now)
+        effects.append(.closeSocket)
     }
 
     // MARK: The person
@@ -442,6 +479,7 @@ struct VoiceTurnMachine: Sendable {
         ready = true
         self.limits = limits
         report.mark(.ready, at: now)
+        heardFromTV(now)
         guard text == nil else {
             timers[.tv] = now + Limit.answer
             state.phase = .processing

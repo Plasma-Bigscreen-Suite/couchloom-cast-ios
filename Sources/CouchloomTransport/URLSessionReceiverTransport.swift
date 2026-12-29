@@ -72,11 +72,19 @@ public final class URLSessionReceiverTransport: NSObject, ReceiverTransport, @un
         task.maximumMessageSize = Self.maximumMessageSize
         let socket = SocketState()
         lock.withLock { sockets[task.taskIdentifier] = socket }
-        task.resume()
-        if let error = await socket.opened.get() {
-            task.cancel()
-            throw error
+        let error = await withTaskCancellationHandler {
+            // Cancelled already: the task was cancelled too, and resuming it sends nothing.
+            task.resume()
+            return await socket.opened.get()
+        } onCancel: {
+            // `cancel()` at the moment the upgrade completes leaves the connection open for good, and
+            // so does invalidating the session. So once the upgrade may be on its way the task goes on
+            // by itself, and is closed if it opens (`didOpenWithProtocol`).
+            let mayBeUpgrading = lock.withLock { socket.mayBeUpgrading }
+            socket.opened.fulfill(.cancelled)
+            if !mayBeUpgrading { task.cancel() }
         }
+        if let error { throw error }
         return URLSessionWebSocketConnection(task: task, state: socket)
     }
 
@@ -140,6 +148,8 @@ public final class URLSessionReceiverTransport: NSObject, ReceiverTransport, @un
             case .firstContact: mismatched = pin == nil
             case .pinned(let expected, _): mismatched = pin != expected
             }
+            // The key belongs to the session and not to a task, so this is any of them.
+            if !mismatched { for socket in sockets.values { socket.mayBeUpgrading = true } }
             return !mismatched
         }
     }
@@ -171,7 +181,10 @@ extension URLSessionReceiverTransport: URLSessionTaskDelegate, URLSessionWebSock
     public func urlSession(
         _ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?
     ) {
-        socket(for: webSocketTask, remove: false)?.opened.fulfill(nil)
+        guard let opened = socket(for: webSocketTask, remove: false)?.opened else { return }
+        opened.fulfill(nil)
+        // Nobody waits for it any more.
+        if opened.current != .some(nil) { webSocketTask.cancel(with: .goingAway, reason: nil) }
     }
 
     public func urlSession(
@@ -200,7 +213,9 @@ extension URLSessionReceiverTransport: URLSessionTaskDelegate, URLSessionWebSock
 }
 
 /// What the delegate learns about one WebSocket task.
-final class SocketState: Sendable {
+final class SocketState: @unchecked Sendable {
+    /// The TV proved its key, so the request may be out. Guarded by the transport's lock.
+    var mayBeUpgrading = false
     /// nil: the upgrade succeeded.
     let opened = OneShot<TransportError?>()
     let closed = OneShot<WebSocketClose>()
@@ -236,6 +251,12 @@ final class URLSessionWebSocketConnection: WebSocketConnection, @unchecked Senda
         } catch {
             throw await state.closed.get()
         }
+    }
+
+    func ping() async throws {
+        let answered = OneShot<Bool>()
+        task.sendPing { error in answered.fulfill(error == nil) }
+        guard await answered.get() else { throw await state.closed.get() }
     }
 
     func close(code: Int, reason: String?) async {

@@ -301,6 +301,122 @@ import Testing
         print("PROOF c: an upgrade refused with \(status) is seen as that status")
     }
 
+    // MARK: Giving up and asking for a sign of life
+
+    @Test func aConnectionGivenUpBeforehandIsNeverMade() async throws {
+        try await withServer(handler: { _ in .webSocket { socket in _ = await socket.receive() } }) {
+            transport, server in
+            let connecting = Task {
+                while !Task.isCancelled { await Task.yield() }
+                _ = try await transport.connect(path: "/api/v1/assist/session")
+            }
+            connecting.cancel()
+            await #expect(throws: TransportError.cancelled) { try await connecting.value }
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(server.requests.isEmpty)
+        }
+    }
+
+    /// The server saw the upgrade and has not answered yet: the caller is free at once, and what
+    /// opens afterwards is closed unused.
+    @Test func aConnectionGivenUpDuringTheUpgradeIsClosedUnused() async throws {
+        let held = Gate()
+        held.shut()
+        let seen = Seen()
+        try await withServer(handler: { _ in
+            await held.pass()
+            return .webSocket { socket in await seen.set(await socket.receive()) }
+        }) { transport, server in
+            let connecting = Task { _ = try await transport.connect(path: "/api/v1/assist/session") }
+            for _ in 0..<500 where server.requests.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+            connecting.cancel()
+            await #expect(throws: TransportError.cancelled) { try await connecting.value }
+            #expect(await seen.frame == nil, "the caller did not wait for the TV")
+            held.open()
+            for _ in 0..<500 where await seen.frame == nil { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(await seen.frame == .close(1001))
+            #expect(server.requests.count == 1)
+        }
+    }
+
+    /// Given up at any moment, also the one at which it opens: every socket the server opened ends.
+    /// `URLSessionWebSocketTask.cancel()` alone leaves some of them open here.
+    @Test func noMomentOfGivingUpLeavesASocketOpen() async throws {
+        let sockets = Count()
+        try await withServer(handler: { _ in
+            .webSocket { socket in
+                await sockets.add(1)
+                // A close frame, or the end of the connection: the receiver hangs up at either.
+                _ = await socket.receive()
+                await sockets.add(-1)
+            }
+        }) { transport, server in
+            func open() async throws -> Duration {
+                let begun = ContinuousClock.now
+                let socket = try await transport.connect(path: "/api/v1/assist/session")
+                defer { Task { await socket.close(code: 1000, reason: nil) } }
+                return ContinuousClock.now - begun
+            }
+            _ = try await open()
+            let usual = try await open()
+            let attempts = 150
+            for attempt in 0..<attempts {
+                let connecting = Task { try await transport.connect(path: "/api/v1/assist/session") }
+                try await Task.sleep(for: usual * 1.5 * (Double(attempt) / Double(attempts)))
+                connecting.cancel()
+                if let socket = try? await connecting.value { await socket.close(code: 1000, reason: nil) }
+            }
+            #expect(server.requests.count <= attempts + 2)
+            for _ in 0..<500 where await sockets.value != 0 { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(await sockets.value == 0)
+        }
+    }
+
+    @Test func aPingReturnsWhenTheTVAnswers() async throws {
+        try await withServer(handler: { _ in
+            .webSocket { socket in while await socket.receive() != nil {} }
+        }) { transport, _ in
+            let socket = try await transport.connect(path: "/api/v1/events")
+            // The answer is read whether or not a message is waited for.
+            try await socket.ping()
+            let receiving = Task { try await socket.receive() }
+            try await socket.ping()
+            await socket.close(code: 1000, reason: nil)
+            await #expect(throws: WebSocketClose.self) { _ = try await receiving.value }
+            await #expect(throws: WebSocketClose.self) { try await socket.ping() }
+        }
+    }
+
+    /// The server reads nothing, so it answers no ping, as when the link is dead.
+    @Test func aPingWithoutAnAnswerEndsWithTheConnection() async throws {
+        let held = Gate()
+        held.shut()
+        try await withServer(handler: { _ in .webSocket { _ in await held.pass() } }) { transport, _ in
+            let socket = try await transport.connect(path: "/api/v1/events")
+            let answered = Count()
+            let asking = Task {
+                try await socket.ping()
+                await answered.add(1)
+            }
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(await answered.value == 0)
+            await socket.close(code: 1000, reason: nil)
+            await #expect(throws: WebSocketClose.self) { try await asking.value }
+            held.open()
+        }
+    }
+
+    /// Fakes and other connections need not know of pings.
+    @Test func aConnectionThatCannotAskIsTakenToBeAlive() async throws {
+        struct Plain: WebSocketConnection {
+            func send(_ message: WebSocketMessage) async throws {}
+            func receive() async throws -> WebSocketMessage { .text("") }
+            func close(code: Int, reason: String?) async {}
+        }
+        let connection: any WebSocketConnection = Plain()
+        try await connection.ping()
+    }
+
     @Test func theClientCanCloseWithACode() async throws {
         let seen = Seen()
         try await withServer(handler: { _ in
@@ -317,6 +433,11 @@ import Testing
             #expect(await seen.frame == .close(1000))
         }
     }
+}
+
+private actor Count {
+    var value = 0
+    func add(_ change: Int) { value += change }
 }
 
 private actor Seen {
