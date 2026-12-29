@@ -1,0 +1,33 @@
+# .github/workflows/codeql.yml: CodeQL advanced setup. Default setup must stay off: turning it on
+# disables this workflow and blocks its uploads.
+#
+# Only the workflows are analysed for now. CodeQL analyses Swift on macOS runners only, and the
+# shared workflow runs every language on ubuntu-latest; add "swift" once it can choose the runner
+# (docs/CI.md).
+#
+# The shared workflow is used at @latest on purpose.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 4 * * 2"
+  workflow_dispatch:
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  codeql:
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    uses: shreyasajj/ci/.github/workflows/codeql.yml@latest
+    with:
+      languages: '["actions"]'

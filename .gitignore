@@ -1,0 +1,24 @@
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved.orig
+
+# Xcode: the project is generated from project.yml (tools/generate-project.sh), never committed.
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+build/
+*.xcresult/
+xcuserdata/
+
+# Signing material never belongs in the repository.
+*.mobileprovision
+*.p8
+*.cer
+*.certSigningRequest
+
+# macOS
+.DS_Store
+
+# Test output
+/ci-out/
