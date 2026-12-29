@@ -6,7 +6,7 @@
 | Job | Runner | What |
 |---|---|---|
 | `lint` | ubuntu | `swift format lint --strict`; the shell and Python scripts parse |
-| `apple` | macos-26 and macos-27 | The package's `unit` and `component` levels on macOS with coverage (`tools/ci/package-tests.sh`, the same as `tools/test.sh`). Then on the newest iPhone simulator of that Xcode: every package test; the transport proofs inside the app; the same inside an app without ATS keys; the UI tests (`tools/ci/xcode-tests.sh`) |
+| `apple` | macos-26 and xcode-27 | The package's `unit` and `component` levels on macOS with coverage (`tools/ci/package-tests.sh`, the same as `tools/test.sh`). Then on the newest iPhone simulator of that Xcode: every package test; the transport proofs inside the app; the same inside an app without ATS keys; the UI tests (`tools/ci/xcode-tests.sh`) |
 | `report` | ubuntu | The shared report: every level's results, coverage merged over all jobs, `gates: combined=100` |
 
 ## Why the jobs are written here
@@ -25,7 +25,7 @@ only. Until then `codeql.yml` analyses the workflows.
 
 ## Pinned tools
 
-- Xcode: the default of each runner image (26.x on macos-26, 27.x on macos-27). swift-format is
+- Xcode: the default of each runner image (26.x on macos-26, 27.x on xcode-27). swift-format is
   part of the Swift toolchain; the lint job uses the one of the Linux image.
 - macOS runners are scarce (jobs wait, and GitHub cancels one it cannot start), so there is one
   macOS job per Xcode generation and nothing else runs on macOS.

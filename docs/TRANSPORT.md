@@ -40,7 +40,20 @@ connection. It is the `ReceiverTransport` of `Sources/CouchloomCore/Transport.sw
 </dict>
 ```
 
-ATS-PLACEHOLDER
+What it is for: App Transport Security refuses, for public names, any certificate the system does
+not trust, and a session delegate cannot loosen that. `NSAllowsLocalNetworking` is Apple's
+exemption for local destinations: IP addresses, `.local` names and unqualified names. A TV is
+always such a destination, and the app only ever makes `https` requests to it.
+
+What was measured: on the iOS 26 and iOS 27 simulators the pinned connection by IP address works
+**with this key and also without any ATS key** (the `ATSProbeHost` runs below). So on those systems
+the key is not what makes the connection possible. It is kept because the measurement does not
+cover iOS 17 and 18, which CI cannot run, and because Apple documents it as the setting for exactly
+this traffic. It is safe: it loosens nothing for public names, and what it loosens for local
+addresses (the system's certificate rules, which the pin replaces, and cleartext `http`, which the
+transport never uses) the app does not rely on the system for. Check D01 of
+`docs/DEVICE-CHECKS.md` asks for the same run on a device with iOS 17; if it also passes without
+the key there, the key can go.
 
 Not set, on purpose: `NSAllowsArbitraryLoads` (the app never needs a connection ATS would refuse to
 a public name), `NSExceptionDomains` (there is no domain: TVs are reached by address).
@@ -63,7 +76,24 @@ receiver's (`tools/make-test-identities.sh`) on every interface of the machine. 
 on the newest iOS simulator of Xcode 26 and of Xcode 27. Each prints `PROOF …` lines, which the
 job summary shows.
 
-RESULTS-PLACEHOLDER
+### Results
+
+Last run on the simulators "iPhone 17, iOS 26.5" (Xcode 26.6) and the newest iPhone of Xcode 27.
+The outcome was the same in all four ways of running on each, except where noted.
+
+| | Question | Test | Result |
+|---|---|---|---|
+| a | Does `URLSession` connect by IP address to a self-signed certificate, accepted only by the pin in the session delegate? | `pinnedHTTPSByLoopbackAddress` (127.0.0.1), `pinnedHTTPSByNetworkAddress` and `aWebSocketConnectsByNetworkAddress` (the machine's private IPv4 address, not loopback) | **Yes**, for HTTPS and for WebSockets, inside the app with the `Info.plist` above and inside an app without ATS keys |
+| a | Is a different certificate refused? | `anotherCertificateIsRefusedAndNothingIsSent` | **Yes.** `TransportError.identityMismatch` with the pin that was presented; the server saw no request, so no credential left the device. Also for a WebSocket |
+| a | Is the pin the only thing that lets it in? | `withoutThePinTheSystemRefusesTheCertificate` | **Yes.** A session without the delegate fails with `NSURLErrorServerCertificateUntrusted` (-1202) |
+| b | Is `Authorization: Bearer …` delivered on a WebSocket upgrade? | `theBearerTokenArrivesOnAWebSocketUpgrade` | **Yes.** The server reads it from the upgrade request. `URLSessionWebSocketTask` made from a `URLRequest` keeps the header |
+| c | Can close codes 4401, 4403, 4408, 4409, 1009 (and 1000, 1001, 1008) be read? | `theCloseCodeOfTheTVCanBeRead` | **Yes, all of them**, with the reason text, through `urlSession(_:webSocketTask:didCloseWith:reason:)`: `CloseCode.rawValue` carries codes that have no case. The message sent before the close frame is delivered first |
+| c | What does a refused upgrade look like? | `aRefusedUpgradeShowsItsStatus` | The status (401, 403, 429) is in `task.response`, with `Retry-After`. The error body is not available: `TransportError.upgradeRefused(status:retryAfter:)` |
+| c | A connection that breaks off without a close frame? | `aConnectionThatBreaksOffHasNoCloseCode` | `WebSocketClose(code: nil)` |
+
+So the Network framework fallback is not needed, and a client may read the close code; the
+contract's rule to act on the `cancelled` message's `reason` first still stands (rule 5), because
+the message says more and arrives first.
 
 ## What the simulator cannot show
 
