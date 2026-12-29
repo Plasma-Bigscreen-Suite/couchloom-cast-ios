@@ -39,6 +39,10 @@ else
   arguments+=(-project CouchloomCast.xcodeproj -scheme "$scheme")
 fi
 
+# So that counters of an earlier run are never taken for this one's.
+counters="$out/DerivedData/Build/ProfileData/$simulator/Coverage.profdata"
+if [ -e "$counters" ]; then mv "$counters" "$counters.previous"; fi
+
 xcodebuild test "${arguments[@]}" > "$out/$name.log" 2>&1
 status=$?
 grep -E '^PROOF |Test run with|\*\* TEST|error:' "$out/$name.log" | sort -u | head -200
@@ -53,7 +57,7 @@ if [ "$scheme" = package ]; then
   python3 tools/ci/targets_ran.py "$results/$name.xml" unit component integration || status=1
 fi
 if [ "$coverage" = coverage ]; then
-  python3 tools/ci/xccov_lcov.py "$bundle" "$root" "$lcov/lcov-$name.info" \
+  python3 tools/ci/simulator_lcov.py "$out/DerivedData" "$simulator" "$root" "$lcov/lcov-$name.info" \
     && python3 tools/ci/coverage_excludes.py tools/ci/coverage-excludes.txt "$lcov/lcov-$name.info" \
     || status=1
 fi

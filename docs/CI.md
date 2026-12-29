@@ -52,8 +52,8 @@ as in the other repositories.
 
 For the shared CI to take this over it would need: a `swift.yml` workflow with a `runs-on` input
 for macOS images and an Xcode version input; a pinned XcodeGen install; the converters
-`tools/ci/xcresult_junit.py` (result bundle to JUnit) and `tools/ci/xccov_lcov.py` (result bundle
-coverage to LCOV); and a `runs-on` input on `codeql.yml`, because CodeQL analyses Swift on macOS
+`tools/ci/xcresult_junit.py` (result bundle to JUnit) and `tools/ci/simulator_lcov.py` (the
+simulator's coverage to LCOV); and a `runs-on` input on `codeql.yml`, because CodeQL analyses Swift on macOS
 only. Until then `codeql.yml` analyses the workflows.
 
 ## Pinned tools
