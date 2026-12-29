@@ -13,7 +13,10 @@ A build on a device or on TestFlight needs, from the owner of the Apple develope
    `group.io.github.plasmabigscreensuite.couchloomcast` (the list of paired TVs, shared with the
    extension) and Keychain Sharing (the credential). Nothing else: the local network, the camera
    and the microphone are usage descriptions in `App/Info.plist`, not capabilities, and the app has
-   no push, background mode, multicast entitlement or associated domain.
+   no push, background mode, multicast entitlement or associated domain. The entitlement files are in
+   place (`App/CouchloomCast.entitlements`, `ShareExtension/ShareExtension.entitlements`); the
+   Keychain group is `$(AppIdentifierPrefix)io.github.plasmabigscreensuite.couchloomcast.shared`,
+   and the build puts the team's prefix into it and into `Info.plist`.
 4. For CI: an App Store Connect API key (issuer id, key id and the `.p8` file) stored as Actions
    secrets. Never commit signing material; `.gitignore` refuses the usual files.
 5. An App Store Connect record for the app, and "Data not collected" as its privacy answer

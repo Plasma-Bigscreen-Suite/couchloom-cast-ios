@@ -16,7 +16,8 @@ Mac with the Command Line Tools alone and on the iOS simulator in CI.
 | `CouchloomPlatform` | The system behind the seams: Keychain, files, defaults, `NWBrowser`, name resolution, the microphone, the camera QR reader | Core |
 | `CouchloomFeatures` | An `@Observable` model per feature. No SwiftUI, no system framework beyond Foundation and Observation | Core, Protocol, Client, Voice, Share |
 | `CouchloomUI` | SwiftUI screens and components | Core, Protocol, Features |
-| `App/` | `@main`, the composition root that hands `CouchloomPlatform` to the features, `Info.plist`, the privacy manifest | everything |
+| `App/` | `@main`, the composition root that hands `CouchloomPlatform` to the features (`AppEnvironment`), the Home Screen quick actions, `Info.plist`, the entitlements, the privacy manifest | everything |
+| `ShareExtension/` | "Cast to TV" in the share sheet: a thin view controller, its `Info.plist` and entitlements | everything |
 
 Not shipped: `CouchloomContract` (the stamped copy in `contract/`, as test resources) and
 `CouchloomTestSupport` (`Tests/CouchloomTestSupport`: a TLS server on loopback, two test
@@ -34,6 +35,28 @@ identities, the fixture reader).
 - `Discovery.swift`: `DiscoveredTV`, `DiscoveryState`, `TVDiscovery`.
 - `Microphone.swift`: `MicrophoneCapture`, `VoiceAudioFormat`.
 - `TVPin.swift`: the pin of a certificate, for any key type.
+
+## The app shell
+
+- `AppEnvironment` holds one implementation of every seam. `live()` is the device's own; nothing else
+  makes a store, a transport or a microphone.
+- `CouchloomPlatform` puts each system service behind a small protocol of its own (`KeychainItems`,
+  `ServiceBrowser`, `AudioInput`, `QRCamera`), so what the app makes of the service is tested without
+  it and the file with the bare calls stays small.
+- The app and the extension share the app group's container (`FilePairedTVStore`), its defaults
+  (`DefaultsSettingsStore`) and a Keychain group (`KeychainCredentialStore`). Both `Info.plist` files
+  carry the two names (`CouchloomAppGroup`, `CouchloomKeychainGroup`).
+- `QuickActions.shared.take()` gives the Home Screen action the person chose, once.
+- Discovery finds a TV's address by opening a TCP connection to it and closing it again: that is how
+  the Network framework resolves a service.
+
+## A UI test's app
+
+`App/UITesting` is in debug builds only. A UI test (`CastUITestCase` in
+`Tests/UI/CouchloomCastUITests/Support`) starts a receiver on loopback in its own process and the app
+with a `UITestScenario` in the launch environment (`COUCHLOOM_UI_TEST`): which TVs discovery lists,
+what is paired, what the QR scanner reads, what the microphone may do. Everything is kept in memory,
+or with `storage` under a name, so that it survives a relaunch. Connections are real.
 
 ## Tests
 
