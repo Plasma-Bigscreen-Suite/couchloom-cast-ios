@@ -25,6 +25,11 @@ someone runs it and writes the date, the device and the iOS version next to it.
 | D12 | What takes the microphone away ends the turn | untested-on-device (the notifications are tested on the simulator) | While recording: receive a call, start Siri, press the lock button, go to the Home Screen, unplug a wired headset. Each time the orange dot goes out and the app says the turn ended |
 | D13 | Other audio comes back | untested-on-device | Play music, make a voice request: the music pauses and goes on afterwards |
 | D14 | Haptics while recording | untested-on-device | The press and the hold are felt while the microphone is on; an iPad feels nothing and works the same |
+| D15 | The first word is heard | untested-on-device (the start buffer is tested with a fake microphone) | Speak at the moment of the press, once by tapping and once by holding: the transcript on the TV starts with the first word |
+| D16 | The last syllable is heard | untested-on-device (the end of a recording is tested with a fake input) | Hold, speak, and let go on the last syllable: the transcript has it |
+| D17 | What interrupts a turn cancels it on the TV too | untested-on-device | While listening: a call, Siri, the lock button, leaving the app. Each time the recording indicator goes out and the TV stops listening |
+| D18 | Speech on weak Wi-Fi | untested-on-device | Speak at the edge of the Wi-Fi's range: the TV hears it in time or the turn ends with a message; speech never arrives late |
+| D19 | The Wi-Fi goes after speaking | untested-on-device | Turn the Wi-Fi off right after the end of a request: the app says that it may have been carried out, and does not send it again |
 
 ## Camera
 

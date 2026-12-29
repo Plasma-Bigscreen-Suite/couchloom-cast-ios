@@ -95,12 +95,40 @@ private func samples(_ data: Data) -> [Int16] {
         await microphone.stop()
     }
 
+    @Test func theLastSyllableIsHandedOverByStop() async throws {
+        let microphone = EngineMicrophone(input: input)
+        let stream = try await microphone.start()
+        input.hear(buffer(rate: 48_000, frames: 48_000) { $0 < 47_900 ? 0 : 0.5 })
+        await microphone.stop()
+        #expect(!input.isOpen)
+        var heard = Data()
+        for try await piece in stream { heard += piece }
+        #expect((15_990...16_010).contains(heard.count / 2))
+        #expect(samples(heard).suffix(20).contains { $0 > 10_000 })
+    }
+
+    @Test func stopAfterAnErrorReturnsWithTheMicrophoneFree() async throws {
+        let microphone = EngineMicrophone(input: input)
+        let stream = try await microphone.start()
+        input.hear(buffer(rate: 48_000, frames: 4_800) { _ in 0.5 })
+        input.interrupt()
+        await microphone.stop()
+        #expect(!input.isOpen)
+        await #expect(throws: MicrophoneError.interrupted) { for try await _ in stream {} }
+        await microphone.stop()
+        // The next turn starts as if nothing had happened.
+        _ = try await microphone.start()
+        #expect(input.isOpen)
+        await microphone.stop()
+    }
+
     @Test func withoutPermissionTheInputIsNotOpened() async {
         input.set(.undetermined)
         let microphone = EngineMicrophone(input: input)
         #expect(await microphone.authorization() == .undetermined)
         await #expect(throws: MicrophoneError.notAuthorized) { _ = try await microphone.start() }
         #expect(input.starts == 0)
+        #expect(await microphone.authorization() == .undetermined, "start() must not ask")
         #expect(await microphone.requestAuthorization())
         #expect(await microphone.authorization() == .granted)
     }
@@ -174,8 +202,11 @@ private func samples(_ data: Data) -> [Int16] {
                         0.5 * Float(sin(2 * .pi * 440 * Double(index * piece + frame) / rate))
                     }))
         }
-        // One second, less what the resampler still holds.
-        #expect((15_800...16_000).contains(heard.count))
+        // The resampler holds a little back; with it, it is one second.
+        #expect(heard.count < 16_000 || rate == 16_000)
+        heard += samples(converter.finish())
+        #expect((15_990...16_010).contains(heard.count))
+        #expect(converter.finish().isEmpty)
         let crossings = zip(heard, heard.dropFirst()).count { $0 < 0 && $1 >= 0 }
         #expect((430...441).contains(crossings))
         #expect((14_000...18_500).contains(Int(heard.max() ?? 0)))

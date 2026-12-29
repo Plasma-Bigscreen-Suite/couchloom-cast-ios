@@ -23,7 +23,7 @@ longer a file, fails CI.
 
 | File | Reason |
 |---|---|
-| `Sources/CouchloomPlatform/SystemAudioInput.swift` | `AVAudioSession` and `AVAudioEngine`: the simulator on a CI machine has no microphone. The recording itself (`EngineMicrophone`, the conversion to 16 kHz, `MicrophoneInterruptions`) is tested with a fake input. Checked by D10 to D14 |
+| `Sources/CouchloomPlatform/SystemAudioInput.swift` | `AVAudioSession` and `AVAudioEngine`: the simulator on a CI machine has no microphone. The recording itself (`EngineMicrophone`, the conversion to 16 kHz, `MicrophoneInterruptions`) is tested with a fake input. Checked by D10 to D19 |
 | `Sources/CouchloomPlatform/SystemQRCamera.swift` | `AVCaptureSession`: the simulator has no camera. The scanner around it (`QRScan`, `QRCodeScanner`) is tested with a fake camera. Checked by D20 to D22 |
 
 What such a file may hold is the call into the system and nothing else: the logic around it sits

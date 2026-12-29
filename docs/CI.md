@@ -9,6 +9,11 @@
 | `apple` | macos-26 (Xcode 26, iOS 26) | `apple.yml`: the package's `unit` and `component` levels on macOS with coverage (`tools/ci/package-tests.sh`, the same as `tools/test.sh`). Then on the newest iPhone simulator of that Xcode: every package test; the tests inside the app (`Tests/Hosted` and the transport proofs); the proofs inside an app without ATS keys; the UI tests. Then the UI tests on an iPad simulator (`tools/ci/xcode-tests.sh`) |
 | `report` | ubuntu | The shared report: every level's results, coverage merged over all of them, `gates: combined=100` |
 
+A test target is a folder, found by `Package.swift` when it is evaluated. Two things keep a new one from
+being left out while a run reports success: `package-tests.sh` evaluates the manifest afresh
+(`--manifest-cache none`), and `tools/ci/targets_ran.py` fails when a folder of the level has no test in
+the results, on macOS and on the simulator.
+
 ## iOS 27
 
 `.github/workflows/ios-27.yml` runs the same `apple.yml` on the `xcode-27` runner (Xcode 27, iOS 27)

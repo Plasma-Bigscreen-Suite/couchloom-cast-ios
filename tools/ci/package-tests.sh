@@ -31,11 +31,16 @@ case "$developer" in
     ;;
 esac
 
-swift build --build-tests --enable-code-coverage ${flags[@]+"${flags[@]}"}
-swift test --skip-build --enable-code-coverage ${flags[@]+"${flags[@]}"} \
-  --filter "${suffix}\\." --xunit-output "$results/$level.xml"
+# SwiftPM keeps the evaluated manifest, and Package.swift finds the test targets by looking at the
+# folders: from the cache a new folder would be missed.
+flags+=(--manifest-cache none)
 
-bin=$(swift build --show-bin-path ${flags[@]+"${flags[@]}"})
+swift build --build-tests --enable-code-coverage "${flags[@]}"
+swift test --skip-build --enable-code-coverage "${flags[@]}" \
+  --filter "${suffix}\\." --xunit-output "$results/$level.xml"
+python3 tools/ci/targets_ran.py "$results/$level.xml" "$level"
+
+bin=$(swift build --show-bin-path "${flags[@]}")
 objects=()
 for bundle in "$bin"/*.xctest; do
   binary="$bundle/Contents/MacOS/$(basename "$bundle" .xctest)"

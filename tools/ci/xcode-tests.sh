@@ -49,6 +49,9 @@ if [ "$status" -ne 0 ]; then
 fi
 
 python3 tools/ci/xcresult_junit.py "$bundle" "$results/$name.xml" || status=1
+if [ "$scheme" = package ]; then
+  python3 tools/ci/targets_ran.py "$results/$name.xml" unit component integration || status=1
+fi
 if [ "$coverage" = coverage ]; then
   python3 tools/ci/xccov_lcov.py "$bundle" "$root" "$lcov/lcov-$name.info" \
     && python3 tools/ci/coverage_excludes.py tools/ci/coverage-excludes.txt "$lcov/lcov-$name.info" \
