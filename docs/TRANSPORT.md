@@ -78,8 +78,9 @@ job summary shows.
 
 ### Results
 
-Last run on the simulators "iPhone 17, iOS 26.5" (Xcode 26.6) and the newest iPhone of Xcode 27.
-The outcome was the same in all four ways of running on each, except where noted.
+Run on the simulators "iPhone 17, iOS 26.5" (Xcode 26.6) and "iPhone 17, iOS 27.2" (Xcode 27.1),
+and on macOS 26 and 27.
+The outcome was the same in all four ways of running on each.
 
 | | Question | Test | Result |
 |---|---|---|---|
