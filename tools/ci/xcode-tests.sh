@@ -54,7 +54,7 @@ fi
 
 python3 tools/ci/xcresult_junit.py "$bundle" "$results/$name.xml" || status=1
 if [ "$scheme" = package ]; then
-  python3 tools/ci/targets_ran.py "$results/$name.xml" unit component integration || status=1
+  python3 tools/ci/targets_ran.py "$results" unit component integration || status=1
 fi
 if [ "$coverage" = coverage ]; then
   python3 tools/ci/simulator_lcov.py "$out/DerivedData" "$simulator" "$root" "$lcov/lcov-$name.info" \

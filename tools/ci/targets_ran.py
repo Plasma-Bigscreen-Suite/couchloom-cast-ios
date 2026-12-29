@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
-"""Fail when a test target on disk has no test in a JUnit file.
+"""Fail when a test target on disk has no test in the JUnit files of a folder.
 
-    targets_ran.py JUNIT.xml LEVEL [LEVEL ...]
+    targets_ran.py RESULTS_DIR LEVEL [LEVEL ...]
 
 A test target is a folder under Tests/<Level>/ (Package.swift finds them by looking), and a test's
 class name starts with its target. A target the build did not notice would otherwise be left out
-while the run reports success.
+while the run reports success. A folder, because the file's name depends on the Swift version:
+`unit.xml` or `unit-swift-testing.xml`.
 """
 
+import glob
 import os
 import sys
 import xml.etree.ElementTree as ET
 
 
-def ran(junit: str) -> set[str]:
-    cases = ET.parse(junit).iter("testcase")
-    return {case.get("classname", "").split(".")[0] for case in cases if case.find("skipped") is None}
+def ran(results: str) -> set[str]:
+    found = set()
+    for path in glob.glob(os.path.join(results, "*.xml")):
+        for case in ET.parse(path).iter("testcase"):
+            if case.find("skipped") is None:
+                found.add(case.get("classname", "").split(".")[0])
+    return found
 
 
 def targets(root: str, levels: list[str]) -> set[str]:

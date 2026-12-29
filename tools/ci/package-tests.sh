@@ -38,7 +38,7 @@ flags+=(--manifest-cache none)
 swift build --build-tests --enable-code-coverage "${flags[@]}"
 swift test --skip-build --enable-code-coverage "${flags[@]}" \
   --filter "${suffix}\\." --xunit-output "$results/$level.xml"
-python3 tools/ci/targets_ran.py "$results/$level.xml" "$level"
+python3 tools/ci/targets_ran.py "$results" "$level"
 
 bin=$(swift build --show-bin-path "${flags[@]}")
 objects=()

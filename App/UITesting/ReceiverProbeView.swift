@@ -6,10 +6,10 @@
     /// receiver inside a UI test can be reached by the app, before any screen depends on it.
     struct ReceiverProbeView: View {
         let environment: AppEnvironment
-        @State private var answer = "…"
+        @State private var answer: String?
 
         var body: some View {
-            Text(answer)
+            Text(answer ?? "…")
                 .accessibilityIdentifier("probe")
                 .task { answer = await Self.ask(environment) }
         }
