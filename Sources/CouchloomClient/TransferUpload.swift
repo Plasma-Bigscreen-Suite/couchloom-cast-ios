@@ -57,21 +57,22 @@ public struct TransferUpload: Sendable {
     ) async throws(UploadError) -> Transfer {
         let chunk = Int64(min(max(created.chunk, Self.chunkSizes.lowerBound), Self.chunkSizes.upperBound))
         var sent: Int64 = 0
-        while true {
+        var last: Transfer?
+        while sent < size {
             let count = Int(min(chunk, size - sent))
             let data: Data
             do { data = try await source.read(offset: sent, count: count) } catch { throw .sourceUnavailable }
             guard data.count == count else { throw .sourceUnavailable }
-            let answer: Transfer
             do throws(ReceiverError) {
-                answer = try await client.sendChunk(data, transferID: created.transferID, offset: sent)
+                last = try await client.sendChunk(data, transferID: created.transferID, offset: sent)
             } catch {
                 throw .receiver(error)
             }
             sent += Int64(count)
             progress(sent, size)
-            if sent == size { return answer }
         }
+        guard let last else { throw .empty }
+        return last
     }
 
     /// The TV checks the file after its last byte.

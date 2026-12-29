@@ -65,15 +65,13 @@ public actor CommandDelivery {
                 for await update in news { await self?.heard(update) }
             })
         tasks.append(
-            Task { [weak self] in
-                var connected = false
-                var before = false
-                for await state in connections {
-                    if state.connection == .connected, !connected {
-                        if before { await self?.reconnected() }
-                        before = true
-                    }
-                    connected = state.connection == .connected
+            Task { [weak self, events] in
+                var known = 0
+                for await state in connections where state.connection == .connected {
+                    // Counted, because a state in between can be skipped when much happens at once.
+                    let count = events.connectionCount
+                    if known > 0, count > known { await self?.reconnected() }
+                    known = count
                 }
             })
         await send()
@@ -157,9 +155,9 @@ public actor CommandDelivery {
     private func followSilence() {
         guard asking == nil, outgoing.isPending, outgoing.phase != .sending else { return }
         let timing = timing
-        asking = Task { [weak self] in
+        asking = Task { [weak self, outgoing] in
             var silence = Duration.zero
-            var known: OutgoingCommand?
+            var known = outgoing
             while (try? await timing.sleep(ClientTiming.commandPoll)) != nil {
                 silence += ClientTiming.commandPoll
                 guard let next = await self?.silent(for: &silence, since: known) else { return }
@@ -169,12 +167,10 @@ public actor CommandDelivery {
     }
 
     /// One turn of the count: nil when it is over.
-    private func silent(for silence: inout Duration, since known: OutgoingCommand?) async -> OutgoingCommand? {
-        if let known, known.result?.status != outgoing.result?.status || known.result?.detail != outgoing.result?.detail
-        {
-            silence = .zero
-        }
+    private func silent(for silence: inout Duration, since known: OutgoingCommand) async -> OutgoingCommand? {
         if outgoing.isPending, outgoing.phase != .sending { await lookUp() }
+        let said = known.result?.status != outgoing.result?.status || known.result?.detail != outgoing.result?.detail
+        if said { silence = .zero }
         guard outgoing.isPending, !Task.isCancelled else {
             asking = nil
             return nil

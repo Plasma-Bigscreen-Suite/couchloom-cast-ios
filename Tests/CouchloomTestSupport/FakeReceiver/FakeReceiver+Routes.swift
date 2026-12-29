@@ -260,6 +260,7 @@ extension FakeReceiver {
         guard previews.contains(body["preview_id"].string ?? "") else {
             throw Refused("expired", "The preview has expired; resolve the link again")
         }
+        let action = try allowed(body["action"].string ?? "")
         let candidate = resolved["candidates"][body["candidate"].int ?? 0]
         guard candidate != .null else { throw Refused("invalid_request", "No such candidate") }
         let player = candidate["players"].array.first {
@@ -272,7 +273,6 @@ extension FakeReceiver {
             }
             throw Refused("invalid_request", "That player cannot open this on this TV")
         }
-        let action = try allowed(body["action"].string ?? "")
         commandBodies[id] = body
         commandOrder.append(id)
         commands[id] = [

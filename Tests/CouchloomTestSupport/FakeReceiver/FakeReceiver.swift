@@ -164,7 +164,8 @@ public final class FakeReceiver: @unchecked Sendable {
     // MARK: Faults
 
     /// The connection breaks before the TV has the request. Of an events or voice socket: right after the
-    /// upgrade.
+    /// upgrade. The system repeats a `GET` by itself when that happens, so one cut of a `GET` may go
+    /// unnoticed: cut it `.max` times and `clearFaults()`.
     public func cut(_ route: String, times: Int = 1) { add(.cut, route, times) }
 
     /// The TV does what was asked, and the connection breaks before the answer.

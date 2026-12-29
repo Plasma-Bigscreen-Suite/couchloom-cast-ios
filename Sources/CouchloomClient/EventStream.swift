@@ -41,6 +41,7 @@ public final class EventStream: @unchecked Sendable {
     private var stateReaders: [Int: AsyncStream<TVState>.Continuation] = [:]
     private var commandReaders: [Int: AsyncStream<CommandUpdate>.Continuation] = [:]
     private var nextReader = 0
+    private var connections = 0
 
     public init(client: any ReceiverClient, tvID: String, timing: ClientTiming = .system) {
         self.client = client
@@ -67,7 +68,7 @@ public final class EventStream: @unchecked Sendable {
             reader.yield(state)
             return nextReader
         }
-        reader.onTermination = { [weak self] _ in self?.forget(id) }
+        reader.onTermination = { [weak self] _ in Task { self?.forget(id) } }
         return stream
     }
 
@@ -80,7 +81,7 @@ public final class EventStream: @unchecked Sendable {
             commandReaders[nextReader] = reader
             return nextReader
         }
-        reader.onTermination = { [weak self] _ in self?.forget(id) }
+        reader.onTermination = { [weak self] _ in Task { self?.forget(id) } }
         return stream
     }
 
@@ -118,6 +119,9 @@ public final class EventStream: @unchecked Sendable {
             startIfNeeded()
         }
     }
+
+    /// How many connections there have been. Revisions only count within one.
+    var connectionCount: Int { lock.withLock { connections } }
 
     // MARK: Starting and stopping. The lock is held by the caller of the first two.
 
@@ -157,6 +161,8 @@ public final class EventStream: @unchecked Sendable {
         }
     }
 
+    /// Never straight from the end of a reader: that may come from the cancelling of a task, which the
+    /// runtime holds meanwhile, and `publish` wakes that same task with the lock held.
     private func forget(_ reader: Int) {
         lock.withLock {
             stateReaders[reader] = nil
@@ -243,21 +249,21 @@ public final class EventStream: @unchecked Sendable {
     }
 
     private func read(_ socket: any WebSocketConnection, _ run: Int, _ snapshot: inout Snapshot?) async -> End {
-        while true {
-            let message: WebSocketMessage
-            do {
-                message = try await socket.receive()
-            } catch {
-                let revoked = (error as? WebSocketClose)?.code == Wire.closedRevoked
-                return revoked ? .final(.revoked) : .lost(.unreachable)
-            }
-            guard case .text(let text) = message else { continue }
-            do throws(ReceiverError) {
-                if let end = try await take(Data(text.utf8), run, &snapshot) { return end }
-            } catch {
-                return end(error)
-            }
+        var end: End?
+        while end == nil { end = await next(socket, run, &snapshot) }
+        return end ?? .lost(.unreachable)
+    }
+
+    private func next(_ socket: any WebSocketConnection, _ run: Int, _ snapshot: inout Snapshot?) async -> End? {
+        let message: WebSocketMessage
+        do {
+            message = try await socket.receive()
+        } catch {
+            let revoked = (error as? WebSocketClose)?.code == Wire.closedRevoked
+            return revoked ? .final(.revoked) : .lost(.unreachable)
         }
+        guard case .text(let text) = message else { return nil }
+        do throws(ReceiverError) { return try await take(Data(text.utf8), run, &snapshot) } catch { return end(error) }
     }
 
     /// Takes one message; not nil when it ends the connection.
@@ -289,6 +295,7 @@ public final class EventStream: @unchecked Sendable {
     private func adopt(_ new: Snapshot, _ run: Int, _ snapshot: inout Snapshot?) -> End? {
         guard new.protocolVersion == Wire.protocolVersion else { return .lost(.unsupportedVersion) }
         guard new.tv.id.lowercased() == tvID.lowercased() else { return .final(.identityChanged) }
+        if snapshot == nil { lock.withLock { connections += 1 } }
         snapshot = new
         update(run) { $0 = TVState(connection: .connected, snapshot: new) }
         return nil
