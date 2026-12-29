@@ -130,7 +130,22 @@ import Testing
         #expect(Media(type: .movie).label == nil)
         #expect(PlayerRef(id: "a", name: "A") == PlayerRef(id: "a", name: "A"))
         #expect(Sender(name: "Ada").role == .device)
+        let detail = CastDetail(code: "shown", message: "", playerName: "Stremio TV", phase: .shown, shown: .item)
+        #expect(detail.shown == .item && detail.partial == nil)
         #expect(!CastDetail.Partial(code: "ui_not_opened", message: "").canShow)
+    }
+
+    @Test func aPhoneOnTheScreen() throws {
+        let mirror = try decode(
+            Mirror.self,
+            [
+                "mirror_id": "m", "sender": ["name": nil, "role": "device"], "kind": "airplay", "state": "live",
+                "audio": "playing", "content": "video",
+            ])
+        #expect(mirror.kind == .airplay && mirror.audio == .playing && mirror.sender.name == nil)
+        let airplay = try decode(
+            AirPlayState.self, ["enabled": true, "reachable": false, "reason": "port_in_use", "access": "password"])
+        #expect(airplay.access == .password && airplay.reason == .portInUse)
     }
 
     @Test func aVideoAmongPhotos() throws {
