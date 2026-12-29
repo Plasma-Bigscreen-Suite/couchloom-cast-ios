@@ -372,6 +372,178 @@ import Testing
         }
     }
 
+    /// A session invalidated between looking at it and making a task on it ends the app.
+    @Test func invalidatingMeetsRequestsAndSocketsAtAnyMoment() async throws {
+        let server = try LoopbackServer(identity: .tvA) { request in
+            request.path == "/api/v1/info"
+                ? .http(status: 200) : .webSocket { socket in _ = await socket.receive() }
+        }
+        let port = try await server.start()
+        defer { server.stop() }
+        for attempt in 0..<300 {
+            let transport = URLSessionReceiverTransport(
+                address: "127.0.0.1", port: port, trust: .pinned(TestIdentity.tvA.pin, bearerToken: Self.token))
+            await withTaskGroup(of: TransportError?.self) { group in
+                for _ in 0..<4 {
+                    group.addTask {
+                        do {
+                            let answer = try await transport.send(HTTPRequest(path: "/api/v1/info"))
+                            return answer.status == 200 ? nil : .unreachable("status \(answer.status)")
+                        } catch { return error as? TransportError ?? .unreachable("\(error)") }
+                    }
+                    group.addTask {
+                        do {
+                            _ = try await transport.connect(path: "/api/v1/events")
+                            return nil
+                        } catch { return error as? TransportError ?? .unreachable("\(error)") }
+                    }
+                }
+                group.addTask {
+                    for _ in 0..<(attempt % 30) { await Task.yield() }
+                    transport.invalidate()
+                    transport.invalidate()
+                    return nil
+                }
+                for await error in group { #expect(error == nil || error == .cancelled) }
+            }
+        }
+    }
+
+    /// The other half of `noMomentOfGivingUpLeavesASocketOpen`.
+    @Test func noMomentOfInvalidatingLeavesASocketOpen() async throws {
+        let sockets = Count()
+        let server = try LoopbackServer(identity: .tvA) { _ in
+            .webSocket { socket in
+                await sockets.add(1)
+                _ = await socket.receive()
+                await sockets.add(-1)
+            }
+        }
+        let port = try await server.start()
+        defer { server.stop() }
+        func transport() -> URLSessionReceiverTransport {
+            URLSessionReceiverTransport(
+                address: "127.0.0.1", port: port, trust: .pinned(TestIdentity.tvA.pin, bearerToken: Self.token))
+        }
+        var usual = Duration.zero
+        for _ in 0..<2 {
+            let transport = transport()
+            let begun = ContinuousClock.now
+            _ = try await transport.connect(path: "/api/v1/events")
+            usual = ContinuousClock.now - begun
+            transport.invalidate()
+        }
+        let attempts = 150
+        for attempt in 0..<attempts {
+            let transport = transport()
+            let connecting = Task { try await transport.connect(path: "/api/v1/events") }
+            try await Task.sleep(for: usual * 1.5 * (Double(attempt) / Double(attempts)))
+            transport.invalidate()
+            _ = try? await connecting.value
+        }
+        for _ in 0..<500 where await sockets.value != 0 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(await sockets.value == 0)
+    }
+
+    /// One socket waits for the TV's answer to its upgrade, one is open, and a request is under way.
+    @Test func invalidatingDuringAnUpgradeEndsEverythingElseAtOnce() async throws {
+        let held = Gate()
+        held.shut()
+        let late = Seen()
+        let ended = Count()
+        try await withServer(handler: { request in
+            switch request.path {
+            case "/api/v1/events": return .webSocket { socket in _ = await socket.receive() }
+            case "/api/v1/info":
+                await held.pass()
+                return .http(status: 200)
+            default:
+                await held.pass()
+                return .webSocket { socket in
+                    let frame = await socket.receive()
+                    await late.set(frame)
+                    await ended.add(1)
+                }
+            }
+        }) { transport, server in
+            let open = try await transport.connect(path: "/api/v1/events")
+            let asking = Task { try await transport.send(HTTPRequest(path: "/api/v1/info")) }
+            let connecting = Task { _ = try await transport.connect(path: "/api/v1/assist/session") }
+            for _ in 0..<500 where server.requests.count < 3 { try await Task.sleep(for: .milliseconds(10)) }
+            transport.invalidate()
+            await #expect(throws: TransportError.cancelled) { try await connecting.value }
+            await #expect(throws: TransportError.cancelled) { _ = try await asking.value }
+            await #expect(throws: WebSocketClose.self) { _ = try await open.receive() }
+            #expect(await late.frame == nil)
+            held.open()
+            for _ in 0..<500 where await ended.value == 0 { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(await ended.value == 1)
+            // The session ends with its last task, sometimes before that socket's close frame is out.
+            let frame = await late.frame
+            #expect(frame == nil || frame == .close(1001), "nothing was said on it")
+        }
+    }
+
+    /// The same on a session that has already talked to the TV, whose connections it may use again.
+    @Test func aTransportInUseGivesUpAnUpgradeTheSameWay() async throws {
+        let held = Gate()
+        let late = Seen()
+        try await withServer(handler: { request in
+            if request.path == "/api/v1/info" { return .http(status: 200) }
+            await held.pass()
+            return .webSocket { socket in await late.set(await socket.receive()) }
+        }) { transport, server in
+            for _ in 0..<3 { _ = try await transport.send(HTTPRequest(path: "/api/v1/info")) }
+            held.shut()
+            let connecting = Task { _ = try await transport.connect(path: "/api/v1/assist/session") }
+            for _ in 0..<500 where server.requests.count < 4 { try await Task.sleep(for: .milliseconds(10)) }
+            connecting.cancel()
+            await #expect(throws: TransportError.cancelled) { try await connecting.value }
+            held.open()
+            for _ in 0..<500 where await late.frame == nil { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(await late.frame == .close(1001))
+        }
+    }
+
+    @Test func aRequestCanBeCancelled() async throws {
+        let held = Gate()
+        held.shut()
+        try await withServer(handler: { _ in
+            await held.pass()
+            return .http(status: 200)
+        }) { transport, server in
+            let asking = Task { try await transport.send(HTTPRequest(path: "/api/v1/info")) }
+            for _ in 0..<500 where server.requests.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+            asking.cancel()
+            await #expect(throws: TransportError.cancelled) { _ = try await asking.value }
+            held.open()
+        }
+    }
+
+    /// The server closes while the client still sends: it reads on until the client's close frame.
+    @Test func theServerOfTheTestsTakesWhatWasOnItsWayWhenItCloses() async throws {
+        let closing = Gate()
+        closing.shut()
+        let left = Count()
+        try await withServer(handler: { _ in
+            .webSocket { socket in
+                await closing.pass()
+                await socket.send(text: "enough")
+                await socket.close(code: 4409)
+                // Not one of the frames before the client's own close is left to read.
+                await left.add(await socket.receive() == nil ? 1 : -1)
+            }
+        }) { transport, _ in
+            let socket = try await transport.connect(path: "/api/v1/assist/session")
+            for _ in 0..<200 { try await socket.send(.binary(Data(count: VoiceAudioFormat.frameBytes))) }
+            closing.open()
+            #expect(try await socket.receive() == .text("enough"))
+            await #expect(throws: WebSocketClose(code: 4409, reason: "")) { _ = try await socket.receive() }
+            for _ in 0..<500 where await left.value == 0 { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(await left.value == 1)
+        }
+    }
+
     @Test func aPingReturnsWhenTheTVAnswers() async throws {
         try await withServer(handler: { _ in
             .webSocket { socket in while await socket.receive() != nil {} }

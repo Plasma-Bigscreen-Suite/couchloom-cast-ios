@@ -18,6 +18,9 @@ public final class URLSessionReceiverTransport: NSObject, ReceiverTransport, @un
     private var session: URLSession?
     private var presented: TVPin?
     private var mismatched = false
+    /// The TV proved its key, so requests may be out: also those of tasks made later, because a new
+    /// connection of the session does not have to ask again.
+    private var keyAccepted = false
     private var sockets: [Int: SocketState] = [:]
 
     public init(address: String, port: Int, trust: ReceiverTrust) {
@@ -37,50 +40,67 @@ public final class URLSessionReceiverTransport: NSObject, ReceiverTransport, @un
     }
 
     public func invalidate() {
-        let old = lock.withLock {
+        let (old, upgrading) = lock.withLock {
             let old = session
             session = nil
-            return old
+            return (old, sockets.filter { keyAccepted && !$0.value.isOpen })
         }
-        old?.invalidateAndCancel()
+        guard let old else { return }
+        guard !upgrading.isEmpty else { return old.invalidateAndCancel() }
+        // Cancelling these could leave their connections open (`connect`). They go on by themselves and
+        // are closed if they open; everything else ends now, and the session after the last of them.
+        for socket in upgrading.values { socket.opened.fulfill(.cancelled) }
+        old.getAllTasks { tasks in
+            for task in tasks where upgrading[task.taskIdentifier] == nil { task.cancel() }
+            old.finishTasksAndInvalidate()
+        }
     }
 
     // MARK: HTTP
 
     public func send(_ request: HTTPRequest) async throws -> HTTPResponse {
-        let (session, urlRequest) = try prepare(
+        let urlRequest = try prepare(
             path: request.path, method: request.method, headers: request.headers, body: request.body,
             timeout: request.timeout)
-        let body: Data
-        let response: URLResponse
-        do {
-            (body, response) = try await session.data(for: urlRequest)
-        } catch {
-            throw failure(error)
+        let answer = OneShot<(body: Data?, response: URLResponse?, error: (any Error)?)>()
+        let task = try create { session in
+            session.dataTask(with: urlRequest) { answer.fulfill(($0, $1, $2)) }
+        }
+        let (body, response, error) = await withTaskCancellationHandler {
+            task.resume()
+            return await answer.get()
+        } onCancel: {
+            task.cancel()
         }
         // The answer to an https request is always an HTTPURLResponse.
-        let http = response as! HTTPURLResponse
+        guard error == nil, let http = response as? HTTPURLResponse else {
+            throw failure(error ?? URLError(.badServerResponse))
+        }
         return HTTPResponse(
-            status: http.statusCode, headers: Self.headers(of: http), body: body, peerPin: state().presented)
+            status: http.statusCode, headers: Self.headers(of: http), body: body ?? Data(), peerPin: state().presented)
     }
 
     // MARK: WebSocket
 
     public func connect(path: String) async throws -> any WebSocketConnection {
-        let (session, request) = try prepare(path: path, method: "GET", headers: [:], body: nil, timeout: nil)
-        let task = session.webSocketTask(with: request)
-        task.maximumMessageSize = Self.maximumMessageSize
+        // The caller gave up before there was anything to give up.
+        if Task.isCancelled { throw TransportError.cancelled }
+        let request = try prepare(path: path, method: "GET", headers: [:], body: nil, timeout: nil)
         let socket = SocketState()
-        lock.withLock { sockets[task.taskIdentifier] = socket }
+        let task = try create { session in
+            let task = session.webSocketTask(with: request)
+            sockets[task.taskIdentifier] = socket
+            return task
+        }
+        task.maximumMessageSize = Self.maximumMessageSize
         let error = await withTaskCancellationHandler {
-            // Cancelled already: the task was cancelled too, and resuming it sends nothing.
             task.resume()
             return await socket.opened.get()
         } onCancel: {
             // `cancel()` at the moment the upgrade completes leaves the connection open for good, and
             // so does invalidating the session. So once the upgrade may be on its way the task goes on
             // by itself, and is closed if it opens (`didOpenWithProtocol`).
-            let mayBeUpgrading = lock.withLock { socket.mayBeUpgrading }
+            let mayBeUpgrading = lock.withLock { keyAccepted }
             socket.opened.fulfill(.cancelled)
             if !mayBeUpgrading { task.cancel() }
         }
@@ -92,8 +112,7 @@ public final class URLSessionReceiverTransport: NSObject, ReceiverTransport, @un
 
     private func prepare(
         path: String, method: String, headers: [String: String], body: Data?, timeout: TimeInterval?
-    ) throws -> (URLSession, URLRequest) {
-        guard let session = lock.withLock({ self.session }) else { throw TransportError.cancelled }
+    ) throws -> URLRequest {
         guard path.hasPrefix("/"), let url = URL(string: base + path) else {
             throw TransportError.unreachable("not a path: \(path)")
         }
@@ -106,7 +125,16 @@ public final class URLSessionReceiverTransport: NSObject, ReceiverTransport, @un
         if case .pinned(_, let token?) = trust {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
-        return (session, request)
+        return request
+    }
+
+    /// Makes a task under the lock `invalidate()` takes: a session that was invalidated in between
+    /// raises an exception, which ends the app.
+    private func create<Task>(_ make: (URLSession) -> Task) throws -> Task {
+        try lock.withLock {
+            guard let session else { throw TransportError.cancelled }
+            return make(session)
+        }
     }
 
     private func state() -> (presented: TVPin?, mismatched: Bool) {
@@ -143,13 +171,14 @@ public final class URLSessionReceiverTransport: NSObject, ReceiverTransport, @un
         let chain = SecTrustCopyCertificateChain(serverTrust) as? [SecCertificate]
         let pin = chain?.first.flatMap { try? TVPin(certificateDER: SecCertificateCopyData($0) as Data) }
         return lock.withLock {
+            // Nothing new is sent after `invalidate()`.
+            guard session != nil else { return false }
             presented = pin
             switch trust {
             case .firstContact: mismatched = pin == nil
             case .pinned(let expected, _): mismatched = pin != expected
             }
-            // The key belongs to the session and not to a task, so this is any of them.
-            if !mismatched { for socket in sockets.values { socket.mayBeUpgrading = true } }
+            if !mismatched { keyAccepted = true }
             return !mismatched
         }
     }
@@ -181,10 +210,10 @@ extension URLSessionReceiverTransport: URLSessionTaskDelegate, URLSessionWebSock
     public func urlSession(
         _ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?
     ) {
-        guard let opened = socket(for: webSocketTask, remove: false)?.opened else { return }
-        opened.fulfill(nil)
+        guard let socket = socket(for: webSocketTask, remove: false) else { return }
+        socket.opened.fulfill(nil)
         // Nobody waits for it any more.
-        if opened.current != .some(nil) { webSocketTask.cancel(with: .goingAway, reason: nil) }
+        if !socket.isOpen { webSocketTask.cancel(with: .goingAway, reason: nil) }
     }
 
     public func urlSession(
@@ -213,12 +242,13 @@ extension URLSessionReceiverTransport: URLSessionTaskDelegate, URLSessionWebSock
 }
 
 /// What the delegate learns about one WebSocket task.
-final class SocketState: @unchecked Sendable {
-    /// The TV proved its key, so the request may be out. Guarded by the transport's lock.
-    var mayBeUpgrading = false
+final class SocketState: Sendable {
     /// nil: the upgrade succeeded.
     let opened = OneShot<TransportError?>()
     let closed = OneShot<WebSocketClose>()
+
+    /// It opened, and somebody was still waiting for it.
+    var isOpen: Bool { opened.current == .some(nil) }
 }
 
 final class URLSessionWebSocketConnection: WebSocketConnection, @unchecked Sendable {
