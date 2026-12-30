@@ -2,7 +2,6 @@ import CouchloomClient
 import CouchloomCore
 import Foundation
 import SwiftUI
-import Synchronization
 import Testing
 
 @testable import CouchloomFeatures
@@ -26,9 +25,19 @@ actor Storage: PairedTVStore, CredentialStore, SettingsStore {
     func set(_ data: Data?, forKey key: String) { settings[key] = data }
 }
 
+/// A value behind a lock.
+private final class Locked<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Value
+
+    init(_ value: Value) { self.value = value }
+
+    func withLock<Result>(_ body: (inout Value) -> Result) -> Result { lock.withLock { body(&value) } }
+}
+
 /// Discovery that says what a test says.
 final class Network: TVDiscovery, Sendable {
-    private let now = Mutex<(state: DiscoveryState, reader: AsyncStream<DiscoveryState>.Continuation?, browsed: Int)>(
+    private let now = Locked<(state: DiscoveryState, reader: AsyncStream<DiscoveryState>.Continuation?, browsed: Int)>(
         (.searching([]), nil, 0))
 
     init(_ state: DiscoveryState = .searching([])) { now.withLock { $0.state = state } }
