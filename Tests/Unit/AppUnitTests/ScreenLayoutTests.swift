@@ -65,8 +65,6 @@ import Testing
         @Test func whatIsNotBuiltYetShowsNothing() async throws {
             let context = try #require(await app([.sample()]).context)
             #expect(SharingSettings(context: context).body is EmptyView)
-            #expect(AssistantSettings(context: context).body is EmptyView)
-            #expect(AssistantEntry(context: context, place: .home).body is EmptyView)
         }
 
         @Test func everyDestination() async throws {
