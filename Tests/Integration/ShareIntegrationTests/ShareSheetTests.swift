@@ -33,6 +33,16 @@ private let other = "https://example.com/two"
         }
     }
 
+    @Test func whatTheShareSheetHandsOver() async throws {
+        let phone = Phone()
+        let item = NSExtensionItem()
+        item.attachments = [NSItemProvider(object: page as NSString)]
+        let sheet = ShareSheetModel(services: phone.services, folders: phone.folders, items: [item])
+        await sheet.start()
+        try await eventually { sheet.waiting == .noTV }
+        #expect(await ShareInbox(settings: phone.storage).take(now: Date()) == .link(page))
+    }
+
     @Test func oneOfSeveralLinks() async throws {
         try await with { tv, phone in
             let sheet = await phone.share(SharedContent(texts: ["\(page) and \(other)"]))
@@ -92,8 +102,22 @@ private let other = "https://example.com/two"
             try await eventually { tv.count(of: "PUT /transfers/*") > 0 }
             await sheet.close()
             #expect(tv.count(of: "DELETE /transfers/*") == 1)
-            #expect(!FileManager.default.fileExists(atPath: phone.sending.path))
+            #expect(phone.files(in: phone.sending).isEmpty)
         }
+    }
+
+    /// The system can end the extension without a word.
+    @Test func whatAKilledSheetLeftGoesAfterADay() throws {
+        let phone = Phone()
+        let left = phone.sending.appendingPathComponent("old/clip.mp4")
+        try FileManager.default.createDirectory(
+            at: left.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data([1]).write(to: left)
+        _ = phone.folders
+        #expect(phone.files(in: phone.sending) == ["clip.mp4"])
+        phone.clock.pass(ShareInbox.longest + 1)
+        _ = phone.folders
+        #expect(phone.files(in: phone.sending).isEmpty)
     }
 
     /// The sheet does not wait for a TV that does not answer.

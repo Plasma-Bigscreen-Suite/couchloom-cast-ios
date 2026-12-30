@@ -4,8 +4,7 @@ import Foundation
 
 /// What Send a file says, in the Android app's words.
 public enum SendFilesWords {
-    /// "Video  ·  1.2 GB".
-    public static func about(_ mime: String?, size: Int64?) -> String {
+    static func about(_ mime: String?, size: Int64?) -> String {
         let kind =
             switch mime?.split(separator: "/").first {
             case "image": "Photo"

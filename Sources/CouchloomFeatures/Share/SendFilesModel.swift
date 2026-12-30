@@ -47,7 +47,12 @@ import Observation
         }
     }
 
-    var offer: FileOffer { offers[index] }
+    public var name: String { offer?.name ?? "Shared file" }
+    /// "Video  ·  1.2 GB".
+    public var about: String { SendFilesWords.about(offer?.mime, size: size) }
+
+    /// Nil only when there is no file at all.
+    private var offer: FileOffer? { offers.indices.contains(index) ? offers[index] : nil }
 
     /// Begins with the first file. Once; the screen may appear again.
     public func start() { if sending == nil { send() } }
@@ -58,7 +63,7 @@ import Observation
     public func next() {
         guard hasNext, !isRunning else { return }
         index += 1
-        size = offer.size
+        size = offer?.size
         file = nil
         send()
     }
@@ -78,10 +83,11 @@ import Observation
     // MARK: One file
 
     private func send() {
+        guard let offer else { return stage = .canceled }
         stage = .preparing
         transferID = nil
         // It must not keep the model, whose end ends it.
-        sending = Task { [weak self, offer, file, client = context.client, timing = context.timing] in
+        sending = Task { [weak self, file, client = context.client, timing = context.timing] in
             var sent = 0.0
             do throws(SendFailure) {
                 let url = try await Self.open(offer, file)

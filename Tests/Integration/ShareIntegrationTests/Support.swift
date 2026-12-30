@@ -85,12 +85,17 @@ final class Clock: @unchecked Sendable {
 
     deinit { try? FileManager.default.removeItem(at: folder) }
 
-    var sending: URL { folder.appendingPathComponent("sending") }
-    var waiting: URL { folder.appendingPathComponent("waiting") }
+    var sending: URL { folder.appendingPathComponent("temporary/Shares") }
+    var waiting: URL { folder.appendingPathComponent("shared/Waiting shares") }
+    var folders: ShareSheetModel.Folders {
+        .init(
+            shared: folder.appendingPathComponent("shared"), temporary: folder.appendingPathComponent("temporary"),
+            now: clock.now)
+    }
 
     /// Shares something and waits until the sheet knows what to do with it.
     func share(_ content: SharedContent) async -> ShareSheetModel {
-        let sheet = ShareSheetModel(services: services, folders: .init(sending: sending, waiting: waiting)) { content }
+        let sheet = ShareSheetModel(services: services, folders: folders) { content }
         await sheet.start()
         return sheet
     }

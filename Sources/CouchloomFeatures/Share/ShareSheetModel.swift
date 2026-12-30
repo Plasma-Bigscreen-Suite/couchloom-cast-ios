@@ -51,18 +51,32 @@ import Observation
     /// Where files are copied to.
     public struct Folders: Sendable {
         /// For those on their way to the TV; removed with the sheet.
-        public var sending: URL
-        /// For those that wait for the app, which must be able to read them.
-        public var waiting: URL
+        var sending: URL
+        /// For those that wait for the app.
+        var waiting: URL
 
-        public init(sending: URL, waiting: URL) {
-            self.sending = sending
-            self.waiting = waiting
+        /// `shared` is a folder the app can read, `temporary` need not be one. Copies of a sheet that was killed
+        /// go once they are a day old.
+        public init(shared: URL, temporary: URL, now: Date = Date()) {
+            waiting = shared.appendingPathComponent("Waiting shares")
+            let all = temporary.appendingPathComponent("Shares")
+            sending = all.appendingPathComponent(UUID().uuidString)
+            let files = FileManager.default
+            for old in (try? files.contentsOfDirectory(at: all, includingPropertiesForKeys: [.creationDateKey])) ?? [] {
+                let made = (try? old.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast
+                if now.timeIntervalSince(made) > ShareInbox.longest { try? files.removeItem(at: old) }
+            }
         }
     }
 
+    /// `items` are what the share sheet handed over.
+    public convenience init(services: AppServices, folders: Folders, items: [NSExtensionItem]) {
+        let shared = SharedItems(items)
+        self.init(services: services, folders: folders) { await shared.content() }
+    }
+
     /// `read` says what was shared.
-    public init(services: AppServices, folders: Folders, read: @escaping @Sendable () async -> SharedContent) {
+    init(services: AppServices, folders: Folders, read: @escaping @Sendable () async -> SharedContent) {
         self.services = services
         self.folders = folders
         self.read = read
@@ -167,8 +181,12 @@ import Observation
         stop()
         stage = .reading
         keeping = Task {
-            let folder = folders.waiting.appendingPathComponent(UUID().uuidString)
+            var folder = folders.waiting.appendingPathComponent(UUID().uuidString)
             do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                var values = URLResourceValues()
+                values.isExcludedFromBackup = true
+                try folder.setResourceValues(values)
                 let share = try await waiting(subject, in: folder)
                 try Task.checkCancellation()
                 await ShareInbox(settings: services.settings).put(share, in: folder, now: services.timing.now())

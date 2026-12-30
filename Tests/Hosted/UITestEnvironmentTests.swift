@@ -22,6 +22,7 @@ import Testing
         scenario.announced = [.init(id: "tv-a", name: "Living Room TV", port: 1)]
         scenario.scannedCode = "code"
         scenario.storage = "name"
+        scenario.shared = .init(addresses: ["https://example.org"], texts: ["text"], files: [.init(name: "a.mp4")])
         #expect(UITestScenario(environment: scenario.environment) == scenario)
     }
 
