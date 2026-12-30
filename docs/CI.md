@@ -5,7 +5,7 @@
 
 | Job | Runner | What |
 |---|---|---|
-| `lint` | ubuntu | `swift format lint --strict`; the shell and Python scripts parse |
+| `lint` | ubuntu | `swift format lint --strict`; the shell and Python scripts parse; `tools/ci/tests/` |
 | `apple` | macos-26 (Xcode 26, iOS 26) | `apple.yml`: the package's `unit` and `component` levels on macOS with coverage (`tools/ci/package-tests.sh`, the same as `tools/test.sh`). Then on the newest iPhone simulator of that Xcode: every package test; the tests inside the app (`Tests/Hosted` and the transport proofs); the proofs inside an app without ATS keys; the UI tests. Then the UI tests on an iPad simulator (`tools/ci/xcode-tests.sh`) |
 | `report` | ubuntu | The shared report: every level's results, coverage merged over all of them, `gates: combined=100` |
 
@@ -13,6 +13,10 @@ A test target is a folder, found by `Package.swift` when it is evaluated. Two th
 being left out while a run reports success: `package-tests.sh` evaluates the manifest afresh
 (`--manifest-cache none`), and `tools/ci/targets_ran.py` fails when a folder of the level has no test in
 the results, on macOS and on the simulator.
+
+The package's **integration** level (`Tests/Integration`) runs on the simulator only, with every other
+package test in the step "Package tests on the simulator"; there is no macOS step for it, to keep the one
+macOS job short. `tools/test.sh integration` runs it on a Mac.
 
 ## iOS 27
 
@@ -28,7 +32,9 @@ it with the first run that passes. It uses the workflow's own token, no secret. 
 
 - An open issue of that name means `main` is broken on iOS 27, or that a night's run got no runner;
   the text says which. A run that got none is not a pass: re-run it.
-- After a push a run without a runner only leaves a warning, because the next night runs again.
+- After a push a run without a runner only leaves a warning, because the next night runs again. The run
+  itself is red all the same. (To the jobs after it GitHub calls such a job `abandoned`, not
+  `cancelled` as its own page does; the script knows both.)
 - No issue and no recent run in the Actions tab means the schedule is off: GitHub disables the
   schedules of a public repository after 60 days without activity. Turn it on again there.
 
