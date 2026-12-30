@@ -237,6 +237,25 @@ struct VoiceTurnTests {
 
     // MARK: Time
 
+    /// A send that fails while the TV closes makes the system drop what the TV said last.
+    @Test func speechTheTVNoLongerWantsStaysHere() async throws {
+        let microphone = FakeMicrophone()
+        let turn = try await listening(microphone)
+        let socket = tv.sockets[0]
+        socket.network.shut()
+        microphone.hear(sound(20))
+        try await until("one on its way") { socket.network.queue == 1 }
+        socket.say(.text(#"{"type":"state","state":"processing"}"#))
+        try await until("processing") { turn.state.phase == .processing }
+        socket.network.open()
+        socket.say(.text(result))
+        try await until("the answer") { turn.state.outcome != nil }
+        socket.hangUp(1000)
+        _ = await turn.finished()
+        #expect(socket.sound.count == 640)
+        #expect(socket.said == ["start"])
+    }
+
     @Test func theClockEndsWhatNobodyElseDoes() async throws {
         let microphone = FakeMicrophone()
         let turn = try await listening(microphone)

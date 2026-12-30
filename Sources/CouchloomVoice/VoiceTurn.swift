@@ -248,6 +248,7 @@ public final class VoiceTurn: @unchecked Sendable {
     /// Sends in order, one message at a time, so what waits is known.
     private func transmit(on connection: any WebSocketConnection) async {
         for await message in outbox {
+            if case .binary = message, !lock.withLock({ machine.takesSound }) { continue }
             // A send that fails is followed by the end of `receive`, which says why.
             guard (try? await connection.send(message)) != nil else { return }
             if case .binary(let sound) = message { feed(.sent(sound.count)) }

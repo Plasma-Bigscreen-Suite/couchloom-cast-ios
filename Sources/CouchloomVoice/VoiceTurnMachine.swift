@@ -100,6 +100,9 @@ struct VoiceTurnMachine: Sendable {
 
     private(set) var state = VoiceTurnState()
     private(set) var report: VoiceTurnReport
+    /// False once the TV has stopped listening. What still waits for the network then stays here: the TV may
+    /// close at any moment, and a send that fails on that makes the system drop the TV's last messages.
+    private(set) var takesSound = true
 
     private let destination: VoiceDestination
     private let newConversation: Bool
@@ -441,6 +444,7 @@ struct VoiceTurnMachine: Sendable {
             becomeReady(listening: listening, limits, now)
         case .state(let name):
             guard ready, name != "listening" else { return }
+            takesSound = false
             leaveListening(now)
             switch name {
             case "executing": state.phase = .executing
@@ -542,6 +546,7 @@ struct VoiceTurnMachine: Sendable {
 
     private mutating func conclude(_ outcome: VoiceOutcome) {
         dropRecorder()
+        takesSound = false
         timers = [:]
         state.phase = .ended(outcome)
         state.mayBeCarriedOut = false
