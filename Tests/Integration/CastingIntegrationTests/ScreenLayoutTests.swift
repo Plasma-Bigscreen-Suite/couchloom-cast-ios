@@ -87,7 +87,11 @@ import Testing
                 tv.set("text_input", to: ["focused": false, "authorized": false, "label": nil])
                 try await laidOut(NavigationStack { RemoteScreen(context: phone.context) })
                 try await playing(tv) { $0["volume"] = ["mode": "none", "level": nil, "muted": nil, "target": nil] }
-                try await laidOut(VStack { Text("Volume"); VolumeControl(playback: Playback(phone.context)) })
+                try await laidOut(
+                    VStack {
+                        Text("Volume")
+                        VolumeControl(playback: Playback(phone.context))
+                    })
             }
         }
 

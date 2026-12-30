@@ -33,6 +33,8 @@ struct SendLinkScreen: View {
     private var field: some View {
         HStack {
             TextField("Link", text: $model.text, prompt: Text("https://"))
+                // With a prompt the field has no name of its own.
+                .accessibilityLabel("Link")
                 .addressKeyboard()
                 .autocorrectionDisabled()
                 .submitLabel(.go)
