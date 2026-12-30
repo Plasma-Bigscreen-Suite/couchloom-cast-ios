@@ -1,9 +1,42 @@
 import CouchloomFeatures
+import PhotosUI
 import SwiftUI
 
-/// The source picker, and the albums of the TV (P13). Not built yet: it shows its title.
+/// Photos and files: from this device, or from the albums of the TV (P13).
 struct PhotosScreen: View {
-    let context: FeatureContext
+    private let context: FeatureContext
+    @State private var pick: PickModel
+    @State private var albums: AlbumsModel
+    @State private var isShowingAlbums = false
 
-    var body: some View { Text("Photos and files").navigationTitle("Photos and files") }
+    init(context: FeatureContext) {
+        self.context = context
+        _pick = State(initialValue: PickModel(context))
+        _albums = State(initialValue: AlbumsModel(context))
+    }
+
+    var body: some View {
+        List {
+            // The system's picker runs beside the app, which sees only what was picked and needs no permission.
+            PhotosPicker(selection: pick.photos, maxSelectionCount: 50, matching: .any(of: [.images, .videos])) {
+                RowLabel(
+                    title: "From this phone", subtitle: "Photos. Only what you pick is shared.",
+                    icon: "photo.on.rectangle")
+            }
+            .disabled(pick.isPreparing)
+            Button {
+                isShowingAlbums = true
+            } label: {
+                RowLabel(
+                    title: "From Immich on the TV", subtitle: "Albums the TV can show. Nothing is uploaded.",
+                    icon: "tv.and.mediabox")
+            }
+            if pick.isPreparing { ProgressView("Preparing…").frame(maxWidth: .infinity, minHeight: 44) }
+        }
+        .foregroundStyle(.primary)
+        .navigationTitle("Photos and files")
+        .sheet(isPresented: $isShowingAlbums) {
+            AlbumsView(context: context, model: albums) { isShowingAlbums = false }
+        }
+    }
 }
