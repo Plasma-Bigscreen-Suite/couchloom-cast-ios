@@ -117,12 +117,14 @@ import Observation
         return candidates.count
     }
 
-    /// The other candidates, with their place, for a choice below the one that is shown: the matches, or
-    /// what the TV offers beside a search.
+    /// The candidates to choose from below the one that is shown, with their place: every match while none
+    /// is chosen, afterwards the other ones, and what the TV offers beside a search.
     public var others: [(index: Int, candidate: Candidate)] {
         guard resolved?.problem == nil else { return [] }
         guard resolved?.ambiguous == true || candidates.first?.media.isSearch == true else { return [] }
-        return candidates.enumerated().filter { $0.offset != index }.map { ($0.offset, $0.element) }
+        return candidates.enumerated()
+            .filter { openMatches != nil || $0.offset != index }
+            .map { ($0.offset, $0.element) }
     }
 
     public func choose(_ index: Int) {

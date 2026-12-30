@@ -78,7 +78,7 @@ import Testing
             let model = try await phone.preview()
             #expect(model.openMatches == 2)
             #expect(!model.canQueue)
-            #expect(model.others.map(\.index) == [1])
+            #expect(model.others.map(\.index) == [0, 1], "also the one that is shown can be chosen")
             model.send(.ask)
             try await eventually { tv.count(of: "POST /commands") == 1 }
             let body = tv.bodies(of: "POST /commands")[0]
