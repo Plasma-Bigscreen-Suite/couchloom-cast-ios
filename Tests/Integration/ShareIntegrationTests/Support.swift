@@ -74,13 +74,17 @@ final class Clock: @unchecked Sendable {
     let clock = Clock()
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("share-\(UUID().uuidString)")
 
-    /// Every wait is twenty times shorter than in the app.
-    init(_ tvs: PairedTV..., hasTokens: Bool = true) {
+    /// Every wait is twenty times shorter than in the app; but a TV gets as much time to answer as there, unless
+    /// it is one that never does.
+    init(_ tvs: PairedTV..., hasTokens: Bool = true, isPatient: Bool = true) {
+        let limits = isPatient ? [QuickShareModel.patience, QuickShareModel.delay] : []
         storage = Storage(tvs, hasTokens: hasTokens)
         services = .sharing(
             pairedTVs: storage, credentials: storage, settings: storage, resolver: Names(),
             transports: URLSessionTransportFactory(),
-            timing: ClientTiming(sleep: { try await Task.sleep(for: $0 / 20) }, now: { [clock] in clock.now }))
+            timing: ClientTiming(
+                sleep: { try await Task.sleep(for: limits.contains($0) ? $0 : $0 / 20) }, now: { [clock] in clock.now })
+        )
     }
 
     deinit { try? FileManager.default.removeItem(at: folder) }

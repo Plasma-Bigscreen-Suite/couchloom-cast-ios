@@ -49,6 +49,8 @@ private struct Attachment: @unchecked Sendable {
                 })
         } else if first(.fileURL) != nil {
             await content.files.append(file(at: url()))
+        } else if let words = await sentence() {
+            content.texts.append(words)
         } else if first(.url) != nil {
             if let url = await url() { content.addresses.append(url.absoluteString) }
         } else if let type = first(.plainText) {
@@ -58,6 +60,13 @@ private struct Attachment: @unchecked Sendable {
         } else {
             content.files.append(file(at: nil))
         }
+    }
+
+    /// The text of something that also claims to be an address, when it is more than one: the system would
+    /// make a single, wrong address of a sentence with links in it.
+    private func sentence() async -> String? {
+        guard first(.url) != nil, let type = first(.plainText), let text = await text(type) else { return nil }
+        return text.contains(where: \.isWhitespace) ? text : nil
     }
 
     /// A file whose type only its name tells.

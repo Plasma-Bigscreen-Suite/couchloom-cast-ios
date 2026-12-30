@@ -147,7 +147,7 @@ private let page = "https://www.imdb.com/title/tt0000001/"
     // MARK: When something is wrong
 
     @Test func aTVThatIsAway() async throws {
-        let phone = Phone(.away())
+        let phone = Phone(.away(), isPatient: false)
         let sheet = await phone.share(page)
         let quick = try await sheet.says("Bedroom TV didn’t answer")
         quick.press(.again)

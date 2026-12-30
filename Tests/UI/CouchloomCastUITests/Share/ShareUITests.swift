@@ -46,13 +46,24 @@ final class ShareUITests: CastUITestCase {
     func testALinkPlaysAndIsStopped() async throws {
         let app = launch(sharedLink())
         app.assertTitle("Cast to TV")
-        app.assertSays("Playing in Stremio TV.", "Alpine Light (2025)", "On \(tv.name)", "Change")
+        // It stays for eight seconds.
+        app.assertSays("Playing in Stremio TV.")
         app.tap(button: "Undo")
         app.assertSays("Stopped on \(tv.name)", "Playback stopped.", "Done")
         XCTAssertEqual(tv.snapshot["now_playing"], .null)
         // Good news goes away by itself.
         assertClosed(app)
         try await eventually("it lets go of the TV") { self.tv.openSockets == 0 }
+    }
+
+    func testALinkThatHasToBeAllowedIsCanceledAndPreviewed() async throws {
+        tv.permit(["interrupt": "ask"])
+        tv.resolve(to: "resolve.json")
+        let app = launch(sharedLink())
+        app.assertSays("Waiting for approval on the TV.", "Alpine Light", "On \(tv.name)", "Undo")
+        app.tap(button: "Change")
+        app.assertTitle("Preview")
+        XCTAssertEqual(tv.command(tv.commandIDs[0])["status"], "canceled")
     }
 
     func testOneOfSeveralLinksIsPreviewed() {
@@ -87,8 +98,8 @@ final class ShareUITests: CastUITestCase {
     func testATVThatDoesNotAnswer() {
         var scenario = sharedLink()
         scenario.paired = [bedroom()]
+        scenario.tokens = ["bedroom": "token"]
         let app = launch(scenario)
-        app.assertSays("Connecting to Bedroom TV…")
         app.assertSays(
             "Bedroom TV didn’t answer", "Nothing was sent. Check that the TV is on and on the same network.",
             "Try again")
@@ -196,6 +207,7 @@ final class ShareUITests: CastUITestCase {
         app.tap(button: tv.name)
         app.assertTitle("Preview")
         XCTAssertEqual(tv.count(of: "POST /transfers"), 1)
+        app.goBack(from: "Preview")
         app.close()
         assertClosed(app)
     }

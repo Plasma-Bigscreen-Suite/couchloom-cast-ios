@@ -63,6 +63,18 @@ import UniformTypeIdentifiers
         #expect(await read(NSItemProvider(item: 3 as NSNumber, typeIdentifier: text)).texts.isEmpty)
     }
 
+    @Test func aSentenceWithLinksIsNoAddress() async {
+        let two = "https://a.example/one https://b.example/two"
+        let string = NSItemProvider(object: two as NSString)
+        let types = string.registeredTypeIdentifiers
+        #expect(await read(string).texts == [two], "\(types)")
+        let both = await read(provider(.url, .utf8PlainText, bytes: Data(two.utf8)))
+        #expect(both.texts == [two] && both.addresses.isEmpty)
+        let page = NSItemProvider(object: NSURL(string: "https://a.example")!)
+        page.registerObject("https://a.example" as NSString, visibility: .all)
+        #expect(await read(page).addresses == ["https://a.example"])
+    }
+
     @Test func aLongTextIsReadInPart() async {
         let long = String(repeating: "a", count: SharedItems.longestText * 2)
         #expect(await read(NSItemProvider(object: long as NSString)).texts.map(\.count) == [SharedItems.longestText])

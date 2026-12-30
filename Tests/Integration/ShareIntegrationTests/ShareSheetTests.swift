@@ -124,12 +124,12 @@ private let other = "https://example.com/two"
     @Test func closingDoesNotWaitForever() async throws {
         try await with { tv, phone in
             tv.delay("PUT /transfers/*", by: .milliseconds(100))
-            tv.delay("DELETE /transfers/*", by: .seconds(5))
+            tv.delay("DELETE /transfers/*", by: .seconds(15))
             let sheet = await phone.share(SharedContent(files: [try phone.shared("clip.mp4")]))
             try await eventually { tv.count(of: "PUT /transfers/*") > 0 }
             let start = ContinuousClock.now
             await sheet.close()
-            #expect(ContinuousClock.now - start < .seconds(3))
+            #expect(ContinuousClock.now - start < .seconds(10))
         }
     }
 

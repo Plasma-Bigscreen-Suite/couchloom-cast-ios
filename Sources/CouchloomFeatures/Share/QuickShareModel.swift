@@ -23,6 +23,8 @@ import Observation
 
     /// How long a TV may take to answer at all.
     static let patience = Duration.seconds(6)
+    /// How long the news that a cast plays may be behind the answer to it.
+    static let delay = Duration.seconds(2)
 
     public private(set) var step = Step.connecting
     public private(set) var outgoing: OutgoingCommand?
@@ -184,7 +186,7 @@ import Observation
         }
         // That it plays comes separately, and may be a moment behind the answer.
         let id = now.command.commandID
-        let state = await state(within: .seconds(2)) { $0.snapshot?.nowPlaying?.value?.commandID == id }
+        let state = await state(within: Self.delay) { $0.snapshot?.nowPlaying?.value?.commandID == id }
         guard let playing = state?.snapshot?.nowPlaying?.value, playing.can(.stop),
             (try? await context.client.control(.stop, itemID: playing.itemID)) != nil
         else { return step = .cannotUndo }
