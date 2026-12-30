@@ -67,6 +67,9 @@ only. Until then `codeql.yml` analyses the workflows.
 - Xcode: the default of each runner image (26.x on macos-26, 27.x on xcode-27). swift-format is
   part of the Swift toolchain; the lint job uses the one of the Linux image.
 - macOS runners are scarce, so there is one macOS job per workflow and nothing else runs on macOS.
+  It takes about an hour, of which the UI tests on the iPhone and the iPad are 35 minutes, and is
+  stopped after 150. Every UI test runs twice, so check what needs no whole app in `Tests/Hosted` or in
+  the integration level.
 - XcodeGen: `XCODEGEN_VERSION` and `XCODEGEN_SHA256` in `apple.yml`.
 - Actions by commit SHA; Dependabot proposes updates weekly after a 7-day cooldown.
 
