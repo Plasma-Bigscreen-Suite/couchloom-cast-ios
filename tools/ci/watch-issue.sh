@@ -5,7 +5,7 @@
 #   TESTS, REPORT                                the results of its two jobs (success, failure, …)
 #   GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA, GITHUB_EVENT_NAME, RUN_URL
 #
-# A run whose Mac never came (`cancelled`) proves nothing. At night that counts as a failure, or
+# A run whose Mac never came (`abandoned`, or `cancelled`) proves nothing. At night that counts as a failure, or
 # nobody would learn that the tests have not run; after a push the next night makes up for it.
 set -euo pipefail
 title="CI: the iOS 27 tests fail on main"
@@ -21,13 +21,18 @@ if [ "$TESTS" = success ] && [ "$REPORT" = success ]; then
   exit 0
 fi
 
-if [ "$TESTS" = cancelled ] && [ "$GITHUB_EVENT_NAME" != schedule ]; then
-  echo "::warning::The iOS 27 tests did not run (cancelled, or no runner). Re-run them: $RUN_URL"
+case "$TESTS" in
+  cancelled | abandoned) ran=no ;;
+  *) ran=yes ;;
+esac
+
+if [ "$ran" = no ] && [ "$GITHUB_EVENT_NAME" != schedule ]; then
+  echo "::warning::The iOS 27 tests did not run ($TESTS: no runner, or cancelled). Re-run them: $RUN_URL"
   exit 0
 fi
 
-if [ "$TESTS" = cancelled ]; then
-  what="did not run: the job was cancelled, usually because GitHub had no \`xcode-27\` runner. Re-run it"
+if [ "$ran" = no ]; then
+  what="did not run ($TESTS), usually because GitHub had no \`xcode-27\` runner. Re-run it"
 else
   what="failed (tests: $TESTS, report: $REPORT)"
 fi
