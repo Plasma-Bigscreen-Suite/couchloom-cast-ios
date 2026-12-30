@@ -47,6 +47,8 @@ struct EntryField: View {
             Text(label).font(.subheadline.weight(.semibold)).accessibilityHidden(true)
             TextField(label, text: $text, prompt: Text(prompt))
                 .textFieldStyle(.plain)
+                // With a prompt the field has no name of its own.
+                .accessibilityLabel(label)
                 .autocorrectionDisabled()
                 .padding(14)
                 .frame(minHeight: 52)

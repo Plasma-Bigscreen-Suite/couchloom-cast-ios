@@ -46,6 +46,14 @@ import XCTest
         if inner.exists { inner.tap() } else { element.tap() }
     }
 
+    /// The text field with this name.
+    func field(_ name: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let element = textFields[name]
+        XCTAssertTrue(
+            element.waitForExistence(timeout: 20), "no field: \(name)\n\(debugDescription)", file: file, line: line)
+        return element
+    }
+
     func theSwitch(_ text: String) -> XCUIElement {
         switches.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
     }

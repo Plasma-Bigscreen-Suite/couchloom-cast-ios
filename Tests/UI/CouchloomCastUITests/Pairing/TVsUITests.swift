@@ -84,9 +84,16 @@ final class TVsUITests: CastUITestCase {
 
     func testTheConnectionIsLostAndComesBack() async throws {
         let app = launch(.paired(tv))
+        app.go(to: "More")
+        app.tap(button: "Your TVs")
+        app.assertTitle("Your TVs")
         try await eventually("connected") { self.tv.openSockets == 1 }
         tv.cut("GET /events", times: .max)
         tv.dropSockets()
+        XCTAssertTrue(app.button("\(tv.name) is offline").waitForExistence(timeout: 30))
+        XCTAssertTrue(app.navigationBars["Your TVs"].buttons.firstMatch.isHittable, "the way back is covered")
+        app.goBack(from: "Your TVs")
+        app.assertTitle("More")
         app.tap(button: "\(tv.name) is offline")
         app.assertTitle("Connection lost")
         app.assertSays("Check that your TV is on and connected to the same Wi-Fi network as this phone.")
@@ -135,8 +142,7 @@ final class TVsUITests: CastUITestCase {
         app.assertTitle("Find a TV")
         app.tap(button: "Enter pairing code")
         app.tap(button: "Continue")
-        let field = app.textFields["Pairing code"]
-        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        let field = app.field("Pairing code")
         field.tap()
         field.typeText("7kq4mxd2")
         app.tap(button: "Pair with \(tv.name)")

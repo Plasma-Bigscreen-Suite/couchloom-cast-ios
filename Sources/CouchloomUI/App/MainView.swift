@@ -66,12 +66,15 @@ struct MainView: View {
                 navigator.setPath($0, of: tab)
             }
         ) {
+            // The banner is inside each screen: around the stack it would lie over the way back.
             TabRoot(tab: tab, model: model, context: context)
+                .safeAreaInset(edge: .top, spacing: 0) { ConnectionBanner(context: context) }
                 .navigationDestination(for: AppDestination.self) {
                     DestinationView(destination: $0, model: model, context: context, parts: parts)
+                        .toolbarTitleDisplayMode(.inline)
+                        .safeAreaInset(edge: .top, spacing: 0) { ConnectionBanner(context: context) }
                 }
         }
-        .safeAreaInset(edge: .top, spacing: 0) { ConnectionBanner(context: context) }
     }
 }
 

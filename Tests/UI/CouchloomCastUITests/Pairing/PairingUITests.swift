@@ -31,8 +31,7 @@ final class PairingUITests: CastUITestCase {
     }
 
     private func type(_ code: String, _ app: XCUIApplication) {
-        let field = app.textFields["Pairing code"]
-        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        let field = app.field("Pairing code")
         field.tap()
         field.typeText(code)
         app.tap(button: "Pair with \(tv.name)")
@@ -61,7 +60,7 @@ final class PairingUITests: CastUITestCase {
         app.assertSays("On \(tv.name), open Pair a phone and type the code you see.")
         type("2222-2222", app)
         app.assertSays("That code didn’t match. Check the TV and try again.")
-        let field = app.textFields["Pairing code"]
+        let field = app.field("Pairing code")
         field.tap()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
         type(tv.pairingCode, app)
@@ -123,8 +122,7 @@ final class PairingUITests: CastUITestCase {
         app.tap(button: "Enter pairing code")
         app.assertTitle("Enter TV address")
         app.assertSays("The TV shows its address under Pair a phone.")
-        let field = app.textFields["Address"]
-        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        let field = app.field("Address")
         field.tap()
         field.typeText("tv?\n")
         app.assertSays("Use an address like 192.168.1.20 or tv.home.arpa")
@@ -203,8 +201,7 @@ final class PairingUITests: CastUITestCase {
         app.tap(button: "Find your TV")
         app.assertSays("iOS isn’t letting Couchloom Cast use your local network", "Open Settings")
         app.tap(button: "Enter TV address")
-        let field = app.textFields["Address"]
-        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        let field = app.field("Address")
         field.tap()
         field.typeText("127.0.0.1:1\n")
         app.assertTitle("Not paired")
@@ -213,10 +210,13 @@ final class PairingUITests: CastUITestCase {
 }
 
 @MainActor extension XCTestCase {
-    /// The question after "Forget this TV": its button is the last of that name.
+    /// The question after "Forget this TV": the line behind it has the same words and is out of reach.
     func confirmForgetting(_ app: XCUIApplication) {
         let buttons = app.buttons.matching(NSPredicate(format: "label == %@", "Forget this TV"))
-        _ = buttons.element(boundBy: 1).waitForExistence(timeout: 10)
-        buttons.element(boundBy: buttons.count - 1).tap()
+        for _ in 0..<20 {
+            if let answer = buttons.allElementsBoundByIndex.last(where: \.isHittable) { return answer.tap() }
+            usleep(500_000)
+        }
+        XCTFail("nothing to answer the question with\n\(app.debugDescription)")
     }
 }
