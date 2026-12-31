@@ -62,7 +62,9 @@ final class VoiceUITests: CastUITestCase {
         // A tap on the remote's button.
         app.go(to: "Remote")
         app.assertTitle("Remote")
+        tv.playVoice("hold")
         app.tap(button: Self.talk)
+        app.tap(button: "Send what you said")
         try app.sees("Turned off the light")
         XCTAssertEqual(tv.voiceTurns[2].messages[0]["mode"], "tap")
     }
@@ -71,7 +73,7 @@ final class VoiceUITests: CastUITestCase {
         tv.offerAssist()
         let app = launch(.paired(tv))
         try optIn(app)
-        tv.playVoice("hold", "hold", "follow-up", "busy")
+        tv.playVoice("hold", "hold")
         app.tap(button: "Speak")
         try app.sees("Listening…")
         app.tap(button: "Cancel")
@@ -86,10 +88,14 @@ final class VoiceUITests: CastUITestCase {
         app.activate()
         try app.sees("Request stopped", "You were interrupted before you finished, so nothing was carried out.")
 
-        app.tap(button: "Ask again")
+        // Here the TV hears the end of the speech by itself.
+        let flow = JSON.fixture("voice/flows/follow-up.json").array.map { $0["message"] }
+        try speak("Ask again", flow[1], flow[4], flow[6], app)
         try app.sees("Your answer?", "The assistant asked you something.", "set a timer", "For how long?")
-        app.tap(button: "Tap to answer")
+        try speak("Tap to answer", flow[9], flow[12], flow[14], app)
         try app.sees("ten minutes", "Timer set for ten minutes")
+        tv.answerVoice(nil)
+        tv.playVoice("busy")
         app.tap(button: "Ask again")
         try app.sees("The assistant is in use", "Someone else is talking to it. Try again in a moment.", "Ask again")
 
@@ -97,6 +103,20 @@ final class VoiceUITests: CastUITestCase {
         tv.revoke()
         app.assertTitle("Removed from TV")
         XCTAssertFalse(app.navigationBars["Assistant"].exists)
+    }
+
+    /// One spoken request. The TV takes its time to think, as a real one does: sound that is still on its way
+    /// when the socket closes can cost the phone the TV's last messages.
+    private func speak(
+        _ button: String, _ ready: JSON, _ processing: JSON, _ result: JSON, _ app: XCUIApplication
+    ) throws {
+        let turn = Script([ready, processing, result])
+        tv.answerVoice(turn.play)
+        app.tap(button: button)
+        try app.sees("Listening…")
+        turn.goOn()
+        try app.sees("Thinking…")
+        turn.goOn()
     }
 
     func testTyping() async throws {
