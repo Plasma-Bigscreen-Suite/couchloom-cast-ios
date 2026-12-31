@@ -27,10 +27,14 @@ struct AppView: View {
             .task { await model.start() }
             // Not while it is only inactive, as under one of the system's own questions.
             .onChange(of: scenePhase == .background, initial: true) { model.setActive(scenePhase != .background) }
-            .onChange(of: canAct, initial: true) { if canAct { act() } }
+            .onChange(of: next, initial: true) { if next != nil { act() } }
+            // What the share sheet left while no TV could take it.
+            .onChange(of: isInFront, initial: true) { if isInFront { Task { await model.takeWaitingShare() } } }
     }
 
-    private var canAct: Bool { actions.pending != nil && model.phase != .loading }
+    private var isInFront: Bool { scenePhase == .active && model.phase != .loading }
+    /// The action itself, so that one right after another is not missed.
+    private var next: QuickAction? { model.phase == .loading ? nil : actions.pending }
 
     /// Without a TV there is nothing to control or to send to: the app just opens.
     private func act() {
