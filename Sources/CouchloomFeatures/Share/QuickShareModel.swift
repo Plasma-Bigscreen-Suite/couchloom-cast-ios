@@ -171,7 +171,7 @@ import Observation
     private func undo() async {
         guard step == .casting, let delivery else { return }
         step = .undoing
-        _ = await delivery.states().first { $0.phase != .sending }
+        for await state in await delivery.states() where state.phase != .sending { break }
         let now = await delivery.outgoing
         outgoing = now
         guard now.phase == .confirmed, let result = now.result, !result.status.isTerminal else {
