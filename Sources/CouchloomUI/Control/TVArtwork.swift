@@ -108,6 +108,9 @@ struct PictureTag: View {
             if let icon { Image(systemName: icon) }
             Text(text)
         }
+        // On a small picture it gets smaller instead of breaking a time in two.
+        .lineLimit(1)
+        .minimumScaleFactor(0.4)
         .font(.footnote.weight(.semibold))
         .foregroundStyle(.white)
         .padding(.horizontal, 10)

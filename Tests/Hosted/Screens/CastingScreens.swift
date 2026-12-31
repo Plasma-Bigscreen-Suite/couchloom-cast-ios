@@ -226,7 +226,11 @@ import UIKit
             tv.report(
                 try #require(tv.commandIDs.first), "paused",
                 detail: [
-                    "code": "partial", "message": "", "partial": ["code": "a", "message": "b", "retry": "show"],
+                    "code": "partial", "message": "",
+                    "partial": [
+                        "code": "ui_not_opened", "message": "The film is playing, but its app could not be opened.",
+                        "retry": "show",
+                    ],
                 ])
             try await eventually { stage(partial) == .partial }
             try await status("cast-partial", partial, context)
@@ -272,9 +276,12 @@ import UIKit
     @Test func noAlbums() async throws {
         try await withTV { tv, _, context in
             for (name, code) in [("albums-not-allowed", "forbidden"), ("albums-unavailable", "unavailable")] {
+                tv.clearFaults()
                 tv.refuse("GET /immich/albums", code)
                 let albums = AlbumsModel(context)
                 await albums.load()
+                guard case .failed(let error) = albums.albums else { return #expect(Bool(false)) }
+                #expect((error.code == .forbidden) == (code == "forbidden"))
                 try await ScreenRenderer.render(name, AlbumsView(context: context, model: albums, close: {}))
             }
         }
