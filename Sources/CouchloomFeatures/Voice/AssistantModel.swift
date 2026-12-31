@@ -274,10 +274,11 @@ public enum AssistantBlock: Sendable, Equatable {
     /// The button went up.
     public func release() { tell { $0.release() } }
 
-    /// The button was taken away under the finger. Nobody meant to send what was said so far; a request that
-    /// has ended by itself, or by this press, goes on.
+    /// The touch was taken away: the button went, or the system took it. Nobody meant to send what was said
+    /// so far while holding. A short press stays the tap it was: the panel that opens over the button takes
+    /// its touch, and the panel shows that the microphone is on.
     public func losePress() {
-        if pressBegan, isSpeaking { tell { $0.cancel() } } else { release() }
+        if pressBegan, isSpeaking, state.isHeld { tell { $0.cancel() } } else { release() }
     }
 
     // MARK: Typing

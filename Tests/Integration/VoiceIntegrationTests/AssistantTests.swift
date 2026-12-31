@@ -227,11 +227,24 @@ import Testing
         }
     }
 
-    @Test func losingTheButtonSendsNothing() async throws {
+    /// The panel that opens over the button makes the system take a quick tap's touch.
+    @Test func aTapWhoseEndIsTakenIsStillATap() async throws {
+        try await withPhone { phone, tv in
+            let model = try await phone.assistant()
+            phone.speak()
+            model.press()
+            model.losePress()
+            #expect(model.isSpeaking)
+            try await eventually { model.isAnswered }
+            #expect(tv.voiceTurns[0].messages[0]["mode"] == "tap")
+        }
+    }
+
+    @Test func losingTheHeldButtonSendsNothing() async throws {
         try await withPhone { phone, tv in
             let model = try await phone.assistant()
             model.press()
-            try await eventually { model.state.phase == .listening }
+            try await eventually { model.state.phase == .listening && model.state.isHeld }
             model.losePress()
             #expect(model.state.outcome == .cancelled(mayHaveBeenCarriedOut: false))
             #expect(model.step == .turn)
