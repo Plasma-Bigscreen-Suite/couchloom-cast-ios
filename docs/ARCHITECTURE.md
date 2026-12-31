@@ -55,8 +55,19 @@ identities, the fixture reader).
 `App/UITesting` is in debug builds only. A UI test (`CastUITestCase` in
 `Tests/UI/CouchloomCastUITests/Support`) starts a receiver on loopback in its own process and the app
 with a `UITestScenario` in the launch environment (`COUCHLOOM_UI_TEST`): which TVs discovery lists,
-what is paired, what the QR scanner reads, what the microphone may do. Everything is kept in memory,
-or with `storage` under a name, so that it survives a relaunch. Connections are real.
+what is paired, what the QR scanner reads. Everything is kept in memory, or with `storage` under a name,
+so that it survives a relaunch. Connections are real. Declined permissions: `cameraAllowed = false`,
+`microphoneAllowed = false`, `localNetworkDenied = true`.
+
+## Colours and texts are in code
+
+`CouchloomUI` has no resources. Its colours are in `Components/Palette.swift` and its texts are English
+literals. An asset catalogue would add nothing the code does not do and would cost something: it is
+compiled by `actool`, which the Command Line Tools do not have, so the package's tests on such a Mac
+would run without the colours; and every process that shows a screen (the app, the share extension,
+the hosted tests) would have to carry the package's resource bundle. The app target has a catalogue
+for what the system itself reads: the icon and the accent colour. The package gets resources with the
+second language, for its String Catalog.
 
 ## Tests
 
@@ -72,6 +83,9 @@ Tests/
 ```
 
 `tools/test.sh [unit] [component] [integration]` runs the package's levels on a Mac with coverage.
+CI runs the package's integration level on the simulator only (`docs/CI.md`). Test code is built for the
+simulator with the package's minimum, **iOS 17**, although the Mac builds it for macOS 15: what came
+with iOS 18, such as `Mutex`, compiles on the Mac and fails in CI. Use a lock.
 `Tests/Component/TransportComponentTests` is compiled twice more by the Xcode project: into the
 tests hosted by the app and into the ones hosted by `ATSProbeHost`.
 

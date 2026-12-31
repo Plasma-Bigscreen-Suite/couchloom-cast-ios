@@ -31,7 +31,9 @@
         var localNetworkDenied = false
         /// What the QR scanner reads as soon as it is shown.
         var scannedCode: String?
-        /// The microphone's permission; when granted it hears silence.
+        /// False: the person declined the camera, and `scannedCode` is never read.
+        var cameraAllowed = true
+        /// False: the person declined the microphone. When allowed it hears silence.
         var microphoneAllowed = true
         /// Show a page that asks the first announced TV for its `/info` instead of the app's screens.
         var showsProbe = false

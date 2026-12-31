@@ -22,7 +22,7 @@ mkdir -p "$results" "$lcov" "$out"
 cd "$root"
 if [ -e "$bundle" ]; then mv "$bundle" "$out/$name.previous.$$.xcresult"; fi
 
-arguments=(-destination "id=$simulator" -resultBundlePath "$bundle"
+arguments=(-destination "id=$simulator"
   -derivedDataPath "$out/DerivedData" -skipPackagePluginValidation -skipMacroValidation)
 if [ "$coverage" = coverage ]; then
   arguments+=(-enableCodeCoverage YES)
@@ -39,12 +39,32 @@ else
   arguments+=(-project CouchloomCast.xcodeproj -scheme "$scheme")
 fi
 
+# A UI test that hangs is ended after ten minutes, and the next one starts.
+if [ "$scheme" = CouchloomCastUI ]; then
+  arguments+=(-test-timeouts-enabled YES -default-test-execution-time-allowance 600
+    -maximum-test-execution-time-allowance 600)
+  # Handed to the tests without the prefix: they remember a failure under this name (CastUITestCase).
+  export TEST_RUNNER_UI_TEST_RUN="$name-$$-$(date +%s)"
+fi
+
 # So that counters of an earlier run are never taken for this one's.
 counters="$out/DerivedData/Build/ProfileData/$simulator/Coverage.profdata"
 if [ -e "$counters" ]; then mv "$counters" "$counters.previous"; fi
 
-xcodebuild test "${arguments[@]}" > "$out/$name.log" 2>&1
-status=$?
+if [ "$scheme" = CouchloomCastUI ]; then
+  # Built first, so that the simulator can come to rest before the tests: just after its first boot, or
+  # beside the compiler, it can stand still for minutes, and then the tests wait in vain.
+  xcodebuild build-for-testing "${arguments[@]}" > "$out/$name.log" 2>&1
+  status=$?
+  if [ "$status" -eq 0 ]; then
+    tools/ci/wait-until-idle.sh
+    xcodebuild test-without-building "${arguments[@]}" -resultBundlePath "$bundle" >> "$out/$name.log" 2>&1
+    status=$?
+  fi
+else
+  xcodebuild test "${arguments[@]}" -resultBundlePath "$bundle" > "$out/$name.log" 2>&1
+  status=$?
+fi
 grep -E '^PROOF |Test run with|\*\* TEST|error:' "$out/$name.log" | sort -u | head -200
 if [ "$status" -ne 0 ]; then
   echo "::group::xcodebuild log (last 200 lines)"

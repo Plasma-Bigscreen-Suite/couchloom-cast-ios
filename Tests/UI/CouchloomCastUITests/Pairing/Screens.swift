@@ -40,7 +40,8 @@ import XCTest
     func flip(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let element = theSwitch(text)
         _ = element.waitForExistence(timeout: 20)
-        for _ in 0..<20 where !(element.exists && element.isEnabled) { usleep(500_000) }
+        let end = Date() + 10
+        while !(element.exists && element.isEnabled), Date() < end { usleep(200_000) }
         XCTAssertTrue(element.exists && element.isEnabled, "no switch: \(text)", file: file, line: line)
         let inner = element.switches.firstMatch
         if inner.exists { inner.tap() } else { element.tap() }
