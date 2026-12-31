@@ -25,7 +25,7 @@ to it.
 | D41 | The address follows the TV | untested-on-device | Give the TV another DHCP address while the app is open: it reconnects by itself, and Your TVs still has one entry |
 | D42 | Back from the background | untested-on-device | Leave the app for a minute and return: it is connected again within a few seconds and the state is current. Do it once with a cast under way: it shows its real status |
 | D43 | The TV loses its power | untested-on-device | Unplug the TV while the app is open and idle, and note how long the app still shows it as connected: nothing asks an idle connection for a sign of life |
-| D44 | A large video over Wi-Fi with an interruption | untested-on-device | Send one, turn Wi-Fi off for some seconds in the middle: it goes on where it stopped |
+| D44 | A large video over Wi-Fi with an interruption | untested-on-device | Send one, turn Wi-Fi off for some seconds in the middle: the app says that it was not sent, the TV keeps no part of it, and "Try again" sends it from the start |
 | D45 | Forget tells the TV | untested-on-device | Forget a connected TV: this iPhone is gone from the TV's own list as well |
 
 ## Microphone
