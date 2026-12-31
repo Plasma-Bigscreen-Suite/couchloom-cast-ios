@@ -35,6 +35,7 @@ actor AskedMicrophone: MicrophoneCapture {
     private var now: MicrophoneAuthorization
     private let answer: Bool
     private(set) var asked = 0
+    private var running: Task<Void, Never>?
 
     init(_ now: MicrophoneAuthorization = .granted, answer: Bool = true) {
         self.now = now
@@ -50,8 +51,24 @@ actor AskedMicrophone: MicrophoneCapture {
         return answer
     }
 
-    func start() async throws -> AsyncThrowingStream<Data, any Error> { try await sound.start() }
-    func stop() async { await sound.stop() }
+    /// Like a real one it is never quiet for long while it is on, however slow the TV is: an app that gets
+    /// nothing at all for two seconds takes the microphone for broken. One sample at a time, which is next
+    /// to nothing for the TV: it goes on when the test speaks or lets go.
+    func start() async throws -> AsyncThrowingStream<Data, any Error> {
+        let stream = try await sound.start()
+        running = Task { [sound] in
+            while !Task.isCancelled, sound.isOn {
+                sound.hear(Data(repeating: 40, count: 2))
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+        }
+        return stream
+    }
+
+    func stop() async {
+        running?.cancel()
+        await sound.stop()
+    }
 }
 
 /// The app without its screens, connected to a TV. Waits of the app are twenty times shorter.
