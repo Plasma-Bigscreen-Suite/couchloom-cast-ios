@@ -64,7 +64,6 @@ import Testing
         /// SwiftUI never asks for the body of a view that says it is empty.
         @Test func whatIsNotBuiltYetShowsNothing() async throws {
             let context = try #require(await app([.sample()]).context)
-            #expect(SharingSettings(context: context).body is EmptyView)
             #expect(AssistantSettings(context: context).body is EmptyView)
             #expect(AssistantEntry(context: context, place: .home).body is EmptyView)
         }

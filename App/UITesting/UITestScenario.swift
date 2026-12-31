@@ -19,6 +19,20 @@
             var pinPrefix: String?
         }
 
+        /// What another app shares.
+        struct Shared: Codable, Equatable, Sendable {
+            /// Web addresses that are shared as such.
+            var addresses: [String] = []
+            var texts: [String] = []
+            var files: [File] = []
+
+            /// A file of this many bytes; its name says what it is.
+            struct File: Codable, Equatable, Sendable {
+                var name: String
+                var bytes = 100_000
+            }
+        }
+
         /// Nil keeps everything in memory. A name keeps it in files and a Keychain service of that
         /// name instead, so that it is still there when the test starts the app again.
         var storage: String?
@@ -37,6 +51,8 @@
         var microphoneAllowed = true
         /// Show a page that asks the first announced TV for its `/info` instead of the app's screens.
         var showsProbe = false
+        /// Show the share sheet with this in it instead of the app's screens.
+        var shared: Shared?
     }
 
     extension UITestScenario {

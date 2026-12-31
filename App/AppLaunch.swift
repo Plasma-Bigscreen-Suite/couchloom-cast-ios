@@ -13,6 +13,10 @@ import SwiftUI
             // Only a debug build can be pointed at a test's receiver.
             if let scenario = UITestScenario(environment: variables) {
                 environment = .uiTest(scenario)
+                if let shared = scenario.shared {
+                    root = AnyView(ShareSheetStage(environment: environment, shared: shared, storage: scenario.storage))
+                    return
+                }
                 root =
                     scenario.showsProbe ? AnyView(ReceiverProbeView(environment: environment)) : Self.app(environment)
                 return
