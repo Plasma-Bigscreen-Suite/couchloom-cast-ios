@@ -22,7 +22,7 @@ import Observation
     /// The current TV; nil without one.
     public private(set) var context: FeatureContext?
 
-    @ObservationIgnored private let services: AppServices
+    @ObservationIgnored let services: AppServices
     @ObservationIgnored private var isActive = true
     /// Counts the connections: a slower one that was overtaken is dropped.
     @ObservationIgnored private var turn = 0
