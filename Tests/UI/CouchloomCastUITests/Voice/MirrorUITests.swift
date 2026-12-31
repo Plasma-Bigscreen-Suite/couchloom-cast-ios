@@ -33,6 +33,8 @@ final class MirrorUITests: CastUITestCase {
         app.go(to: "More")
         app.tap(button: "Mirror screen")
         app.assertTitle("Mirror screen")
+        // This TV has no assistant, so More has shown nothing about one.
+        XCTAssertFalse(app.button("Talk to the assistant").exists)
         app.assertSays("AirPlay is off", "Turn it on at \(tv.name), in Couchloom Cast’s Receiver settings.")
         airplay(["enabled": true, "reachable": true, "name": "Den", "access": "pin", "active": false])
         app.assertSays(

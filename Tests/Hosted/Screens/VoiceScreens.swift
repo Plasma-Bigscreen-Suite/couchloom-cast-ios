@@ -132,8 +132,8 @@ private struct NoSound: MicrophoneCapture {
     }
 
     @Test func entriesAndSettings() async throws {
-        try await withApp { context, _ in
-            let model = try await assistant(context)
+        try await withApp { context, tv in
+            _ = try await assistant(context)
             let screen = NavigationStack {
                 List {
                     AssistantSettings(context: context)
@@ -144,7 +144,9 @@ private struct NoSound: MicrophoneCapture {
                 }
             }
             try await ScreenRenderer.render("assistant-settings", screen)
-            model.facts.mayUse = false
+            tv.offerAssist(allowed: false)
+            // The screens of other tests may have the shared model meanwhile, so it is the TV that says no.
+            try await eventually { AssistantModel.of(context).block == .notAllowed }
             try await ScreenRenderer.render("assistant-settings-not-allowed", screen)
         }
     }
