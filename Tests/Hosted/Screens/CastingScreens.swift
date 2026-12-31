@@ -116,6 +116,16 @@ import UIKit
         }
     }
 
+    /// Not by its screen: the tests and the app have a store of their own for the open previews.
+    private func status(_ name: String, _ model: PreviewModel, _ context: FeatureContext) async throws {
+        guard case .cast(let command) = model.step else { return #expect(Bool(false)) }
+        try await ScreenRenderer.render(
+            name,
+            NavigationStack {
+                CastStatusView(context: context, model: model, command: command).toolbarTitleDisplayMode(.inline)
+            })
+    }
+
     @Test func casts() async throws {
         try await withTV { tv, model, context in
             tv.resolve(to: "resolve-matched.json")
@@ -123,14 +133,16 @@ import UIKit
             let film = try await preview(model, context)
             film.send(.playNow)
             try await eventually { film.isReadyInApp }
-            try await app("ready-in-app", model)
+            try await status("ready-in-app", film, context)
             tv.permit(["interrupt": "ask"])
             tv.resolve(to: "resolve.json")
             let asked = try await preview(model, context)
             try await eventually { asked.primary == .ask }
             asked.send(.ask)
-            try await eventually { tv.commandIDs.count == 2 }
-            try await app("cast-status", model)
+            try await eventually {
+                if case .cast(let command) = asked.step { command.stage == .awaitingApproval } else { false }
+            }
+            try await status("cast-status", asked, context)
         }
     }
 

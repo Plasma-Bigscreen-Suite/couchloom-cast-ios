@@ -69,10 +69,21 @@ struct CandidateView: View {
 
     private var settings: some View {
         VStack(spacing: 0) {
-            line("Cast to", tv, "tv") { context.navigator.sheet = .chooseTV }
+            Button {
+                context.navigator.sheet = .chooseTV
+            } label: {
+                line("Cast to", tv, "tv", opens: true)
+            }
             Divider()
-            line("Open with", model.player?.name ?? "No compatible player", "play.tv") { isChoosingPlayer = true }
-                .disabled(candidate.players.count < 2)
+            if candidate.players.count > 1 {
+                Button {
+                    isChoosingPlayer = true
+                } label: {
+                    line("Open with", player, "play.tv", opens: true)
+                }
+            } else {
+                line("Open with", player, "play.tv", opens: false)
+            }
             if let start = candidate.startTime, !media.live {
                 Divider()
                 Toggle(isOn: $model.usesStartTime) {
@@ -84,32 +95,31 @@ struct CandidateView: View {
                 .padding(.vertical, 10)
             }
         }
+        .buttonStyle(.plain)
         .padding(.horizontal, 16)
         .background(.raised, in: .rect(cornerRadius: 18))
     }
 
-    private func line(
-        _ name: String, _ value: String, _ icon: String, action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack {
-                Label {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(name).font(.subheadline).foregroundStyle(.secondary)
-                        Text(value).font(.headline)
-                    }
-                } icon: {
-                    Image(systemName: icon).foregroundStyle(.loom)
+    private var player: String { model.player?.name ?? "No compatible player" }
+
+    private func line(_ name: String, _ value: String, _ icon: String, opens: Bool) -> some View {
+        HStack {
+            Label {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(name).font(.subheadline).foregroundStyle(.secondary)
+                    Text(value).font(.headline)
                 }
-                Spacer()
-                Image(systemName: "chevron.forward").foregroundStyle(.secondary)
+            } icon: {
+                Image(systemName: icon).foregroundStyle(.loom)
             }
-            .multilineTextAlignment(.leading)
-            .frame(minHeight: 60)
-            .padding(.vertical, 4)
-            .contentShape(.rect)
+            Spacer()
+            if opens { Image(systemName: "chevron.forward").foregroundStyle(.secondary) }
         }
-        .buttonStyle(.plain)
+        .multilineTextAlignment(.leading)
+        .frame(minHeight: 60)
+        .padding(.vertical, 4)
+        .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
         .accessibilityValue(value)
     }

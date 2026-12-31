@@ -6,6 +6,7 @@ import SwiftUI
 struct SendLinkScreen: View {
     private let context: FeatureContext
     @State private var model: SendLinkModel
+    @FocusState private var isTyping: Bool
 
     init(context: FeatureContext) {
         self.context = context
@@ -22,12 +23,18 @@ struct SendLinkScreen: View {
                 InfoNote("Previewing never starts playback. Private pages may need a sign-in on the TV.")
             }
         } actions: {
-            WideButton("Preview on phone", icon: "arrow.forward", action: model.preview).disabled(model.isEmpty)
+            WideButton("Preview on phone", icon: "arrow.forward", action: preview).disabled(model.isEmpty)
             // The system's button: iOS asks nobody and the app sees the clipboard only after the tap.
             PasteButton(payloadType: PastedText.self, onPaste: model.paste).buttonBorderShape(.capsule)
         }
         .navigationTitle("Send a link")
         .sheet(item: $model.choices) { ChooseLinkView(choice: $0, pick: model.open) { model.choices = nil } }
+    }
+
+    /// The keyboard goes first: it would come back with the screen and lie over the buttons.
+    private func preview() {
+        isTyping = false
+        model.preview()
     }
 
     private var field: some View {
@@ -38,7 +45,8 @@ struct SendLinkScreen: View {
                 .addressKeyboard()
                 .autocorrectionDisabled()
                 .submitLabel(.go)
-                .onSubmit(model.preview)
+                .focused($isTyping)
+                .onSubmit(preview)
                 .frame(minHeight: 44)
             if !model.isEmpty {
                 Button("Clear", systemImage: "xmark.circle.fill") { model.text = "" }

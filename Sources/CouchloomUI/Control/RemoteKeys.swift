@@ -29,6 +29,7 @@ struct RemoteKeys: View {
         }
         .frame(maxWidth: 380)
         .frame(height: 250)
+        .controlsStayWhole()
         .environment(\.layoutDirection, .leftToRight)
     }
 

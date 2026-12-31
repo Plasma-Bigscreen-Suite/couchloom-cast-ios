@@ -37,16 +37,35 @@ import XCTest
 
     /// From Home to the preview of a link, as a person types it.
     func preview(_ app: XCUIApplication, _ link: String = "https://youtu.be/ALPINELIGHT") {
-        app.tap(button: "Link")
+        app.press("Link")
         app.assertTitle("Send a link")
         let field = app.field("Link")
         field.tap()
         field.typeText(link)
-        app.tap(button: "Preview on phone")
+        app.press("Preview on phone")
     }
 }
 
 @MainActor extension XCUIApplication {
+    /// `assertSays`, without its waits for what is there already: each takes a second or two.
+    func says(_ texts: String..., file: StaticString = #filePath, line: UInt = #line) {
+        for text in texts where !thing(text).exists { assertSays(text, file: file, line: line) }
+    }
+
+    /// `tap(button:)`, at once when the button is there. `exactly`: its whole name, not how it begins.
+    func press(_ text: String, exactly: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+        let name = NSPredicate(format: exactly ? "label == %@" : "label BEGINSWITH %@", text)
+        if let front = buttons.matching(name).allElementsBoundByIndex.last(where: \.isHittable) {
+            front.tap()
+        } else if exactly {
+            let button = buttons.matching(name).firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 20), "no button: \(text)", file: file, line: line)
+            button.tap()
+        } else {
+            tap(button: text, file: file, line: line)
+        }
+    }
+
     /// Moves a slider to a part of its length.
     func slide(_ name: String, to place: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
         let slider = sliders[name]

@@ -91,6 +91,7 @@ struct SlideshowView: View {
                 isPrimary: true, action: model.toggle)
             RoundButton(icon: "forward.fill", label: "Next photo") { model.send(.next) }
         }
+        .controlsStayWhole()
         .frame(maxWidth: .infinity)
     }
 }

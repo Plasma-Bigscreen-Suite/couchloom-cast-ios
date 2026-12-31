@@ -89,6 +89,7 @@ struct MusicView: View {
             button(.next, "forward.fill", "Next")
             button(.repeat, "repeat", "Repeat")
         }
+        .controlsStayWhole()
     }
 
     /// Keeps its place when the player cannot do it.

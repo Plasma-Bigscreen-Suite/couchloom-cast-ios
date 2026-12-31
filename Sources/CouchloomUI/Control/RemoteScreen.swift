@@ -47,22 +47,31 @@ struct RemoteScreen: View {
     /// What is on the TV; a tap opens its own controls, if it has any.
     private var strip: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
-            Button {
-                detail = playback.detail
-            } label: {
-                HStack {
-                    ArtworkRow(
-                        context: context, title: playback.item?.media.title ?? "Private", subtitle: progress,
-                        artwork: playback.item?.media.artwork)
-                    if playback.detail != nil { Image(systemName: "chevron.forward").foregroundStyle(.secondary) }
+            Group {
+                if let there = playback.detail {
+                    Button {
+                        detail = there
+                    } label: {
+                        HStack {
+                            title
+                            Image(systemName: "chevron.forward").foregroundStyle(.secondary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    title
                 }
-                .padding(12)
-                .background(.raised, in: .rect(cornerRadius: 18))
             }
-            .buttonStyle(.plain)
-            .disabled(playback.detail == nil)
+            .padding(12)
+            .background(.raised, in: .rect(cornerRadius: 18))
             .accessibilityElement(children: .combine)
         }
+    }
+
+    private var title: some View {
+        ArtworkRow(
+            context: context, title: playback.item?.media.title ?? "Private", subtitle: progress,
+            artwork: playback.item?.media.artwork)
     }
 
     private var progress: String? {
@@ -88,6 +97,7 @@ struct RemoteScreen: View {
                 RoundButton(icon: "goforward.10", label: "Forward 10 seconds") { playback.send(.seekBy(10)) }
             }
         }
+        .controlsStayWhole()
     }
 }
 
@@ -143,4 +153,9 @@ struct RemoteQuestions: ViewModifier {
                 Button("Cancel", role: .cancel) { model.text = "" }
             }
     }
+}
+
+extension View {
+    /// Pictures of buttons in a row stop growing before they are larger than the buttons.
+    func controlsStayWhole() -> some View { dynamicTypeSize(...DynamicTypeSize.accessibility1) }
 }
