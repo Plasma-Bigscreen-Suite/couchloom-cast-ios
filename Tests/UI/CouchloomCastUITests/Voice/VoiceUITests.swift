@@ -110,13 +110,14 @@ final class VoiceUITests: CastUITestCase {
         try app.sees("Only as text on this phone")
 
         let answer = JSON.fixture("voice/flows/text.json").array.filter { $0["from"] == "tv" }.map { $0["message"] }
-        let first = Script(Array(answer.prefix(4)))
+        let first = Script([answer[0], ["type": "state", "state": "responding"], answer[1], answer[3]])
         tv.answerVoice(first.play)
         try send("turn off the hallway light", app)
         try app.sees("Thinking…", "Typed", "Answer on this phone only", "You asked", "turn off the hallway light")
         first.goOn()
-        try app.sees("Answering…", "Turned off")
+        try app.sees("Answering…")
         first.goOn()
+        try app.sees("Turned off")
         first.goOn()
         try app.sees("Turned off the light", "Start a new conversation")
 
