@@ -7,16 +7,38 @@ import XCTest
 ///     var scenario = UITestScenario()
 ///     scenario.announced = [.init(id: "tv-a", name: "Living Room TV", port: port)]
 ///     let app = launch(scenario)
+///
+/// After the first failure in a class the rest of that class is skipped: the run has failed already, and
+/// tests that wait for what does not come are the slowest ones. An `async` test goes on after a failure
+/// whatever `continueAfterFailure` says, so it stops waiting then (`waitForExistence`).
 @MainActor class CastUITestCase: XCTestCase {
+    /// The test that runs now.
+    private static weak var current: CastUITestCase?
+    /// Whether the test that runs now has failed already.
+    static var hasFailed: Bool { (current?.testRun?.totalFailureCount ?? 0) > 0 }
+
     private var servers: [LoopbackServer] = []
 
     override func setUp() async throws {
         continueAfterFailure = false
+        CastUITestCase.current = self
+        if let failure = Self.failure, FileManager.default.fileExists(atPath: failure.path) {
+            throw XCTSkip("a test of this class failed before")
+        }
     }
 
     override func tearDown() async throws {
+        if Self.hasFailed, let failure = Self.failure { try Data().write(to: failure) }
         for server in servers { server.stop() }
         servers = []
+    }
+
+    /// The file that says that a test of this class failed in this run. A file, because XCTest starts a new
+    /// process after an `async` test that failed. nil without `UI_TEST_RUN`, as in Xcode: every test runs.
+    private static var failure: URL? {
+        ProcessInfo.processInfo.environment["UI_TEST_RUN"].map {
+            FileManager.default.temporaryDirectory.appendingPathComponent("failed-\($0)-\(self)")
+        }
     }
 
     /// Starts a TLS server on loopback that lives as long as the test, and returns its port.

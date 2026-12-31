@@ -5,8 +5,9 @@
 #   TESTS, REPORT                                the results of its two jobs (success, failure, …)
 #   GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA, GITHUB_EVENT_NAME, RUN_URL
 #
-# A run whose Mac never came (`cancelled`) proves nothing. At night that counts as a failure, or
-# nobody would learn that the tests have not run; after a push the next night makes up for it.
+# A run whose Mac never came (`abandoned`) proves nothing. At night that counts as a failure, or nobody
+# would learn that the tests have not run; after a push the next night makes up for it. `cancelled` is a
+# run that was stopped, by its time limit or by hand: a failure like any other.
 set -euo pipefail
 title="CI: the iOS 27 tests fail on main"
 export GH_REPO="$GITHUB_REPOSITORY"
@@ -21,16 +22,16 @@ if [ "$TESTS" = success ] && [ "$REPORT" = success ]; then
   exit 0
 fi
 
-if [ "$TESTS" = cancelled ] && [ "$GITHUB_EVENT_NAME" != schedule ]; then
-  echo "::warning::The iOS 27 tests did not run (cancelled, or no runner). Re-run them: $RUN_URL"
+if [ "$TESTS" = abandoned ] && [ "$GITHUB_EVENT_NAME" != schedule ]; then
+  echo "::warning::The iOS 27 tests did not run: no runner. Re-run them: $RUN_URL"
   exit 0
 fi
 
-if [ "$TESTS" = cancelled ]; then
-  what="did not run: the job was cancelled, usually because GitHub had no \`xcode-27\` runner. Re-run it"
-else
-  what="failed (tests: $TESTS, report: $REPORT)"
-fi
+case "$TESTS" in
+  abandoned) what="did not run: GitHub had no \`xcode-27\` runner. Re-run it" ;;
+  cancelled) what="did not finish: they ran into the job's time limit, or were stopped by hand" ;;
+  *) what="failed (tests: $TESTS, report: $REPORT)" ;;
+esac
 body="The iOS 27 tests at $GITHUB_SHA $what: $RUN_URL"
 if [ -n "$issue" ]; then
   gh issue comment "$issue" --body "$body"

@@ -15,7 +15,7 @@
                 resolver: SystemHostResolver(),
                 transports: URLSessionTransportFactory(),
                 microphone: SilentMicrophone(isAllowed: scenario.microphoneAllowed),
-                scanner: .scripted(scenario.scannedCode),
+                scanner: .scripted(scenario.scannedCode, isAllowed: scenario.cameraAllowed),
                 haptics: Haptics { _ in }
             )
             if let name = scenario.storage {
@@ -114,10 +114,14 @@
     }
 
     extension QRCodeReader {
-        /// "Reads" the code as soon as it is shown, or nothing.
-        static func scripted(_ code: String?) -> QRCodeReader {
-            QRCodeReader { onCode, _ in
-                AnyView(Color.black.onAppear { if let code { onCode(code) } })
+        /// "Reads" the code as soon as it is shown, or nothing; without permission it says so instead.
+        static func scripted(_ code: String?, isAllowed: Bool) -> QRCodeReader {
+            QRCodeReader { onCode, onProblem in
+                AnyView(
+                    Color.black.onAppear {
+                        if !isAllowed { return onProblem(.denied) }
+                        if let code { onCode(code) }
+                    })
             }
         }
     }

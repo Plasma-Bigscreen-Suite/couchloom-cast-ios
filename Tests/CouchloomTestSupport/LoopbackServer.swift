@@ -91,7 +91,8 @@ public final class LoopbackServer: @unchecked Sendable {
     }
 }
 
-/// The server's side of an accepted WebSocket.
+/// The server's side of an accepted WebSocket. Several tasks may read from it, as `close` and the task that
+/// waits for the client's messages do: each message goes whole to one of them.
 public final class ServerSocket: Sendable {
     public enum Frame: Sendable, Equatable {
         case text(String)
@@ -102,6 +103,7 @@ public final class ServerSocket: Sendable {
 
     static let guid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
     private let reader: ConnectionReader
+    private let turns = Turns()
 
     init(_ reader: ConnectionReader) {
         self.reader = reader
@@ -133,6 +135,15 @@ public final class ServerSocket: Sendable {
 
     /// The next message of the client; nil when the connection ended without a close frame.
     public func receive() async -> Frame? {
+        guard await turns.take() else { return nil }
+        let frame = await next()
+        // After the client's close frame there is nothing more to read, for the others neither.
+        if case .text? = frame { turns.pass() } else if case .binary? = frame { turns.pass() } else { turns.end() }
+        return frame
+    }
+
+    /// Only for the task that has the turn: it alone uses the reader's buffer.
+    private func next() async -> Frame? {
         var message = Data()
         var kind: UInt8 = 0
         while true {
@@ -180,7 +191,51 @@ public final class ServerSocket: Sendable {
     }
 }
 
-/// Reads whole pieces from a connection, keeping what arrived early.
+/// Lets one task at a time do something, in the order they came, until it is over for all.
+private final class Turns: @unchecked Sendable {
+    private let lock = NSLock()
+    private var isTaken = false
+    private var isOver = false
+    private var waiting: [CheckedContinuation<Bool, Never>] = []
+
+    /// Waits for the turn. False: it is over.
+    func take() async -> Bool {
+        await withCheckedContinuation { continuation in
+            let now: Bool? = lock.withLock {
+                if isOver { return false }
+                if isTaken {
+                    waiting.append(continuation)
+                    return nil
+                }
+                isTaken = true
+                return true
+            }
+            if let now { continuation.resume(returning: now) }
+        }
+    }
+
+    func pass() {
+        let next = lock.withLock { () -> CheckedContinuation<Bool, Never>? in
+            if waiting.isEmpty {
+                isTaken = false
+                return nil
+            }
+            return waiting.removeFirst()
+        }
+        next?.resume(returning: true)
+    }
+
+    func end() {
+        let rest = lock.withLock {
+            isOver = true
+            defer { waiting = [] }
+            return waiting
+        }
+        for continuation in rest { continuation.resume(returning: false) }
+    }
+}
+
+/// Reads whole pieces from a connection, keeping what arrived early. For one task at a time.
 final class ConnectionReader: @unchecked Sendable {
     private let connection: NWConnection
     private var buffer: [UInt8] = []
