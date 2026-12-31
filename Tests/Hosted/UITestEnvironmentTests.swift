@@ -1,4 +1,5 @@
 import CouchloomCore
+import CouchloomFeatures
 import CouchloomPlatform
 import CouchloomTestSupport
 import Foundation
@@ -103,6 +104,27 @@ import Testing
         let microphone = AppEnvironment.uiTest(scenario).microphone
         #expect(await microphone.authorization() == .denied)
         await #expect(throws: MicrophoneError.notAuthorized) { _ = try await microphone.start() }
+    }
+
+    @Test(arguments: [true, false])
+    func aMicrophoneNobodyWasAskedAboutWaitsForTheAnswer(isAllowed: Bool) async {
+        var scenario = UITestScenario()
+        scenario.microphoneAsked = false
+        scenario.microphoneAllowed = isAllowed
+        let microphone = AppEnvironment.uiTest(scenario).microphone
+        #expect(await microphone.authorization() == .undetermined)
+        await #expect(throws: MicrophoneError.notAuthorized) { _ = try await microphone.start() }
+        #expect(await microphone.requestAuthorization() == isAllowed)
+        #expect(await microphone.authorization() == (isAllowed ? .granted : .denied))
+    }
+
+    @Test func theAssistantsMicrophoneIsOnWhenTheScenarioSaysSo() async {
+        var scenario = UITestScenario()
+        let untouched = AppEnvironment.uiTest(scenario).settings
+        #expect(await untouched.value(Bool.self, forKey: SettingKey.assistantMicrophone) == nil)
+        scenario.microphoneTurnedOn = true
+        let turnedOn = AppEnvironment.uiTest(scenario).settings
+        #expect(await turnedOn.value(Bool.self, forKey: SettingKey.assistantMicrophone) == true)
     }
 
     @Test func theScannerReadsTheScriptedCode() async throws {

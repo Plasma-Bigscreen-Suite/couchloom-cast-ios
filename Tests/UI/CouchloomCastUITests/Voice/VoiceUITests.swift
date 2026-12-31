@@ -192,6 +192,28 @@ final class VoiceUITests: CastUITestCase {
         app.close()
     }
 
+    /// The switch in the app is on, and iOS has not asked: after a move to a new phone, for example.
+    func testIOSHasNotAskedYet() async throws {
+        tv.offerAssist()
+        var scenario = UITestScenario.paired(tv)
+        scenario.microphoneTurnedOn = true
+        scenario.microphoneAsked = false
+        var app = launch(scenario)
+        app.tap(button: Self.talk)
+        app.assertTitle("Assistant")
+        try app.sees("iOS asks once whether Couchloom Cast may use it.", "Type instead")
+        app.tap(button: "Allow the microphone")
+        try app.sees("Ask the assistant", "Tap to speak, or hold the button while you talk.")
+        XCTAssertTrue(tv.voiceTurns.isEmpty, "the answer to iOS is not yet a request")
+
+        scenario.microphoneAllowed = false
+        app = launch(scenario)
+        app.tap(button: Self.talk)
+        app.tap(button: "Allow the microphone")
+        try app.sees("Microphone not allowed", "Open Settings", "Type instead")
+        XCTAssertTrue(tv.voiceTurns.isEmpty)
+    }
+
     func testTheMicrophoneIsNotAllowed() async throws {
         tv.offerAssist()
         var scenario = UITestScenario.paired(tv)

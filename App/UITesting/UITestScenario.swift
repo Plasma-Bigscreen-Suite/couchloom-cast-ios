@@ -49,6 +49,10 @@
         var cameraAllowed = true
         /// False: the person declined the microphone. When allowed it hears silence.
         var microphoneAllowed = true
+        /// False: iOS has not asked about the microphone yet; `microphoneAllowed` is what the person answers.
+        var microphoneAsked = true
+        /// The person turned the assistant's microphone on in the app before. In memory only.
+        var microphoneTurnedOn = false
         /// Show a page that asks the first announced TV for its `/info` instead of the app's screens.
         var showsProbe = false
         /// Show the share sheet with this in it instead of the app's screens.
