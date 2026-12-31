@@ -72,7 +72,9 @@ only. Until then `codeql.yml` analyses the workflows.
 - Every UI test runs twice, on the iPhone and the iPad, so check what needs no whole app in `Tests/Hosted`
   or in the integration level. What keeps the UI tests short is in `Tests/UI/CouchloomCastUITests/Support`:
   `waitForExistence` looks at once (XCTest's own waits a second first), and after a failure the rest of
-  that test class is skipped, so fix the first failure and look again. A test that hangs is ended after ten
+  that test class is skipped, so fix the first failure and look again. The app is built first and the tests
+  start when the runner has come to rest (`tools/ci/wait-until-idle.sh`, five minutes at most): a simulator
+  that was just booted can stand still for minutes. A test that hangs is ended after ten
   minutes (`tools/ci/xcode-tests.sh`).
 - XcodeGen: `XCODEGEN_VERSION` and `XCODEGEN_SHA256` in `apple.yml`.
 - Actions by commit SHA; Dependabot proposes updates weekly after a 7-day cooldown.
