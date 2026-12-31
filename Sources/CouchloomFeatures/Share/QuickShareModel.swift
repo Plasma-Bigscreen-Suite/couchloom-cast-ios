@@ -116,10 +116,7 @@ import Observation
 
     /// The first state of the TV that fits; nil when the time is up.
     private func state(within limit: Duration, _ fits: @escaping @Sendable (TVState) -> Bool) async -> TVState? {
-        let waiting = Task { [states = context.events.states()] in
-            for await state in states where fits(state) { return state as TVState? }
-            return nil
-        }
+        let waiting = Task { [states = context.events.states()] in await states.first(where: fits) }
         let limit = Task { [timing = context.timing] in
             try await timing.sleep(limit)
             waiting.cancel()
@@ -174,7 +171,7 @@ import Observation
     private func undo() async {
         guard step == .casting, let delivery else { return }
         step = .undoing
-        for await state in await delivery.states() where state.phase != .sending { break }
+        _ = await delivery.states().first { $0.phase != .sending }
         let now = await delivery.outgoing
         outgoing = now
         guard now.phase == .confirmed, let result = now.result, !result.status.isTerminal else {
