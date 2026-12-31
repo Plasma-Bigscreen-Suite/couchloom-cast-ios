@@ -51,6 +51,9 @@ final class CastingUITests: ReceiverUITestCase {
             "Alpine Light", "YouTube · Nature documentary", "45:07", "Cast to", "Open with", "Start at 12:14",
             "Time included in the link")
         XCTAssertTrue(app.button("Ask on TV").exists)
+        app.press("Cast to")
+        app.assertTitle("Choose a TV")
+        app.close()
         app.flip("Start at 12:14")
         app.press("Add to queue")
         app.says("Shared queue", "2 items")

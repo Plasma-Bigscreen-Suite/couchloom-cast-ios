@@ -102,7 +102,7 @@ struct SendTiles: View {
                 tile("File", "doc", action: pickFiles).disabled(isPreparing)
                 AssistantEntry(context: context, place: .home)
             }
-            if isPreparing { ProgressView("Preparing…") }
+            PreparingLine(isShown: isPreparing)
         }
     }
 

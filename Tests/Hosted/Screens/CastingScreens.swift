@@ -1,3 +1,4 @@
+import CouchloomClient
 import CouchloomCore
 import CouchloomPlatform
 import CouchloomProtocol
@@ -68,6 +69,28 @@ import UIKit
         }
     }
 
+    @Test func queueWithAPrivateItem() async throws {
+        try await withTV { tv, _, context in
+            let item = tv.snapshot["queue"]["items"][0]
+            tv.setQueue([item, ["private": true, "item_id": nil]])
+            try await eventually { context.tv.snapshot?.queue.items.count == 2 }
+            try await ScreenRenderer.render(
+                "queue-private-item", NavigationStack { QueueScreen(context: context) })
+        }
+    }
+
+    /// A stream has no length, so the remote says how it stands.
+    @Test func remoteOfAStream() async throws {
+        try await withTV { tv, _, context in
+            var item = tv.snapshot["now_playing"]
+            item["duration"] = nil
+            tv.set("now_playing", to: item)
+            let playback = Playback(context)
+            try await eventually { playback.item != nil && playback.item?.duration == nil }
+            try await ScreenRenderer.render("remote-stream", NavigationStack { RemoteScreen(context: context) })
+        }
+    }
+
     @Test func whatPlays() async throws {
         try await withTV { tv, _, context in
             let playback = Playback(context)
@@ -80,10 +103,21 @@ import UIKit
             try await eventually { playback.detail == .music }
             try await ScreenRenderer.render(
                 "music", PlaybackSheet(context: context, playback: playback, detail: .music))
+            item["capabilities"] = ["pause"]
+            tv.set("now_playing", to: item)
+            try await eventually { !playback.can(.seekBy(0)) }
+            try await ScreenRenderer.render(
+                "music-without-seeking", PlaybackSheet(context: context, playback: playback, detail: .music))
             tv.showPhotos()
             try await eventually { playback.detail == .slideshow }
             try await ScreenRenderer.render(
                 "slideshow", PlaybackSheet(context: context, playback: playback, detail: .slideshow))
+            var photos = tv.snapshot["photos"]
+            photos["items"] = .array([photos["items"][0].merging(["kind": "video", "duration": 12])])
+            tv.set("photos", to: photos)
+            try await eventually { SlideshowModel(context).current?.isVideo == true }
+            try await ScreenRenderer.render(
+                "slideshow-video", PlaybackSheet(context: context, playback: playback, detail: .slideshow))
         }
     }
 
@@ -116,6 +150,42 @@ import UIKit
         }
     }
 
+    /// What the preview says when the choice is still open, or when there is little or nothing to choose.
+    @Test func previewsWithACatch() async throws {
+        try await withTV { tv, model, context in
+            var answer = JSON.fixture("responses/resolve.json")
+            let candidate = answer["candidates"][0]
+            var other = candidate
+            other["media"]["title"] = "Alpine Light 2"
+            answer["candidates"] = [candidate, other]
+            answer["ambiguous"] = true
+            try await self.candidate("preview-open-matches", answer, tv, model, context)
+            other = candidate
+            other["media"]["live"] = true
+            other["players"] = [candidate["players"][0].merging(["availability": "uncontrollable"])]
+            answer["ambiguous"] = false
+            answer["candidates"] = [other]
+            try await self.candidate("preview-live", answer, tv, model, context)
+            other["players"] = []
+            other["actions"] = []
+            answer["candidates"] = [other]
+            try await self.candidate("preview-no-app", answer, tv, model, context)
+        }
+    }
+
+    private func candidate(
+        _ name: String, _ answer: JSON, _ tv: FakeReceiver, _ model: AppModel, _ context: FeatureContext
+    ) async throws {
+        tv.resolve(to: answer)
+        let preview = try await preview(model, context)
+        guard case .ready(let candidate) = preview.step else { return #expect(Bool(false)) }
+        try await ScreenRenderer.render(
+            name,
+            NavigationStack {
+                CandidateView(context: context, model: preview, candidate: candidate).toolbarTitleDisplayMode(.inline)
+            })
+    }
+
     /// Not by its screen: the tests and the app have a store of their own for the open previews.
     private func status(_ name: String, _ model: PreviewModel, _ context: FeatureContext) async throws {
         guard case .cast(let command) = model.step else { return #expect(Bool(false)) }
@@ -146,6 +216,33 @@ import UIKit
         }
     }
 
+    @Test func castsThatWentWrong() async throws {
+        try await withTV { tv, model, context in
+            tv.resolve(to: "resolve-matched.json")
+            tv.startCasts(as: "opening")
+            let partial = try await preview(model, context)
+            partial.send(.playNow)
+            try await eventually { stage(partial) == .opening }
+            tv.report(
+                try #require(tv.commandIDs.first), "paused",
+                detail: [
+                    "code": "partial", "message": "", "partial": ["code": "a", "message": "b", "retry": "show"],
+                ])
+            try await eventually { stage(partial) == .partial }
+            try await status("cast-partial", partial, context)
+            // The app tries a second time by itself.
+            tv.cut("POST /commands", times: 2)
+            let lost = try await preview(model, context)
+            lost.send(.playNow)
+            try await eventually { stage(lost) == .notReceived }
+            try await status("cast-not-received", lost, context)
+        }
+    }
+
+    private func stage(_ model: PreviewModel) -> CastStage? {
+        if case .cast(let command) = model.step { command.stage } else { nil }
+    }
+
     @Test func photos() async throws {
         try await withTV { _, model, context in
             model.navigator.open(.photos)
@@ -159,6 +256,27 @@ import UIKit
             album.toggle(album.photos[1])
             try await ScreenRenderer.render(
                 "album", NavigationStack { AlbumView(context: context, model: album, close: {}) })
+            var video = album.photos[0]
+            video.kind = "video"
+            video.duration = 12
+            try await ScreenRenderer.render(
+                "photos-parts",
+                ScrollView {
+                    SendTiles(context: context, isPreparing: true, pickFiles: {})
+                    PhotoTile(context: context, photo: video, place: "1 of 1", isSelected: false) {}
+                        .frame(width: 160)
+                })
+        }
+    }
+
+    @Test func noAlbums() async throws {
+        try await withTV { tv, _, context in
+            for (name, code) in [("albums-not-allowed", "forbidden"), ("albums-unavailable", "unavailable")] {
+                tv.refuse("GET /immich/albums", code)
+                let albums = AlbumsModel(context)
+                await albums.load()
+                try await ScreenRenderer.render(name, AlbumsView(context: context, model: albums, close: {}))
+            }
         }
     }
 

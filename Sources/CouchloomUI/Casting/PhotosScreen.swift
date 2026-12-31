@@ -31,12 +31,21 @@ struct PhotosScreen: View {
                     title: "From Immich on the TV", subtitle: "Albums the TV can show. Nothing is uploaded.",
                     icon: "tv.and.mediabox")
             }
-            if pick.isPreparing { ProgressView("Preparing…").frame(maxWidth: .infinity, minHeight: 44) }
+            PreparingLine(isShown: pick.isPreparing)
         }
         .foregroundStyle(.primary)
         .navigationTitle("Photos and files")
         .sheet(isPresented: $isShowingAlbums) {
             AlbumsView(context: context, model: albums) { isShowingAlbums = false }
         }
+    }
+}
+
+/// What was picked is still being copied, or fetched from iCloud.
+struct PreparingLine: View {
+    let isShown: Bool
+
+    var body: some View {
+        if isShown { ProgressView("Preparing…").frame(maxWidth: .infinity, minHeight: 44) }
     }
 }

@@ -15,10 +15,14 @@ import XCTest
         try await super.tearDown()
     }
 
-    /// Starts the app and waits until it is connected.
+    /// Starts the app and waits until it is connected and shows what the TV said: with the first answer
+    /// Home gets the card of what plays, and everything below it moves.
     func start() async throws -> XCUIApplication {
         let app = launch(.paired(tv))
         try await eventually("connected") { self.tv.openSockets == 1 }
+        let connected = NSPredicate(format: "label == %@ AND value == %@", tv.name, "Connected")
+        XCTAssertTrue(
+            app.buttons.matching(connected).firstMatch.waitForExistence(timeout: 20), "Home does not say Connected")
         return app
     }
 
