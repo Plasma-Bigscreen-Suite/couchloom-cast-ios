@@ -5,14 +5,18 @@
 
 | Job | Runner | What |
 |---|---|---|
-| `lint` | ubuntu | `swift format lint --strict`; the shell and Python scripts parse |
-| `apple` | macos-26 (Xcode 26, iOS 26) | `apple.yml`: the package's `unit` and `component` levels on macOS with coverage (`tools/ci/package-tests.sh`, the same as `tools/test.sh`). Then on the newest iPhone simulator of that Xcode: every package test; the tests inside the app (`Tests/Hosted` and the transport proofs); the proofs inside an app without ATS keys; the UI tests. Then the UI tests on an iPad simulator (`tools/ci/xcode-tests.sh`) |
+| `lint` | ubuntu | `swift format lint --strict`; the shell and Python scripts parse; `tools/ci/tests/` |
+| `apple` | macos-26 (Xcode 26, iOS 26) | `apple.yml`: the package's `unit` and `component` levels on macOS with coverage (`tools/ci/package-tests.sh`, the same as `tools/test.sh`). Then on the newest iPhone simulator of that Xcode: every package test; the tests inside the app (`Tests/Hosted` and the transport proofs); the proofs inside an app without ATS keys; the UI tests (`tools/ci/xcode-tests.sh`). At the same time, in a second macOS job of the same workflow, the UI tests on an iPad simulator |
 | `report` | ubuntu | The shared report: every level's results, coverage merged over all of them, `gates: combined=100` |
 
 A test target is a folder, found by `Package.swift` when it is evaluated. Two things keep a new one from
 being left out while a run reports success: `package-tests.sh` evaluates the manifest afresh
 (`--manifest-cache none`), and `tools/ci/targets_ran.py` fails when a folder of the level has no test in
 the results, on macOS and on the simulator.
+
+The package's **integration** level (`Tests/Integration`) runs on the simulator only, with every other
+package test in the step "Package tests on the simulator"; there is no macOS step for it, to keep that
+job short. `tools/test.sh integration` runs it on a Mac.
 
 ## iOS 27
 
@@ -28,7 +32,10 @@ it with the first run that passes. It uses the workflow's own token, no secret. 
 
 - An open issue of that name means `main` is broken on iOS 27, or that a night's run got no runner;
   the text says which. A run that got none is not a pass: re-run it.
-- After a push a run without a runner only leaves a warning, because the next night runs again.
+- After a push a run without a runner only leaves a warning, because the next night runs again. The run
+  itself is red all the same. (GitHub's page calls such a job cancelled, like one that ran into
+  its time limit. The jobs after it are told `abandoned` and `cancelled`, and the script treats the
+  second as a failure.)
 - No issue and no recent run in the Actions tab means the schedule is off: GitHub disables the
   schedules of a public repository after 60 days without activity. Turn it on again there.
 
@@ -60,7 +67,15 @@ only. Until then `codeql.yml` analyses the workflows.
 
 - Xcode: the default of each runner image (26.x on macos-26, 27.x on xcode-27). swift-format is
   part of the Swift toolchain; the lint job uses the one of the Linux image.
-- macOS runners are scarce, so there is one macOS job per workflow and nothing else runs on macOS.
+- macOS runners are scarce, so there are two macOS jobs per run at most and nothing else runs on macOS.
+  They take about 32 (`Apple`) and 19 minutes (`iPad`), with 17 UI tests. Each is stopped after 75, on the much slower `xcode-27` runners after 150 minutes.
+- Every UI test runs twice, on the iPhone and the iPad, so check what needs no whole app in `Tests/Hosted`
+  or in the integration level. What keeps the UI tests short is in `Tests/UI/CouchloomCastUITests/Support`:
+  `waitForExistence` looks at once (XCTest's own waits a second first), and after a failure the rest of
+  that test class is skipped, so fix the first failure and look again. The app is built first and the tests
+  start when the runner has come to rest (`tools/ci/wait-until-idle.sh`, five minutes at most): a simulator
+  that was just booted can stand still for minutes. A test that hangs is ended after ten
+  minutes (`tools/ci/xcode-tests.sh`).
 - XcodeGen: `XCODEGEN_VERSION` and `XCODEGEN_SHA256` in `apple.yml`.
 - Actions by commit SHA; Dependabot proposes updates weekly after a 7-day cooldown.
 

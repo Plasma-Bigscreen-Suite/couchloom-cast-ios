@@ -10,12 +10,23 @@ to it.
 | # | Behaviour | Status | Manual check |
 |---|---|---|---|
 | D01 | The app connects to the TV's self-signed certificate by IP address and only by its pin | untested-on-device (proven on the simulator, `docs/TRANSPORT.md`) | Pair with a TV on the same network; the TV list shows Connected. Repeat on iOS 17 and iOS 18, and there once more with a build that has `NSAllowsLocalNetworking` removed (`docs/TRANSPORT.md`) |
-| D02 | The local network prompt | untested-on-device | On a fresh install, note when the prompt appears (opening Find a TV, or the first connection) and its text. Decline: the app says what to do; neither discovery nor a typed address reaches the TV. Allow in Settings: both work |
+| D02 | The local network prompt | untested-on-device | On a fresh install, note when the prompt appears (opening Find a TV, or the first connection) and its text. Decline: Find a TV and a typed address both say to turn on Local Network, and neither reaches the TV. "Open Settings" opens the app's page. After allowing it, "Search again" finds the TV and a typed address works |
 | D03 | A TV on another VLAN by its stored address | untested-on-device | With routing but no multicast between the networks, pair by typing the address; leave and come back; the app reconnects without discovery |
 | D04 | Another device answering at the TV's address | untested-on-device | Point the stored address at another TV or a machine with another certificate: "TV identity changed", nothing is sent |
 | D05 | WebSocket with the credential | untested-on-device (proven on the simulator) | After pairing, the queue and now playing follow changes made at the TV within a second |
 | D06 | Finding TVs with Bonjour | untested-on-device (proven on loopback on macOS and the simulator) | Open Find a TV with the TV on: it is listed with its name within seconds. Turn the TV off: it goes away. Leave the app for a minute and come back: the list still follows |
 | D07 | A stored name (`tv.home.arpa`, `tv.local`) | untested-on-device (`localhost` and addresses proven) | Pair by typing the TV's name; change the address behind it; the app still connects |
+
+## Staying connected
+
+| # | Behaviour | Status | Manual check |
+|---|---|---|---|
+| D40 | The iPhone changes network | untested-on-device | With the app open, turn Wi-Fi off and on, then move to another access point: it connects again by itself and shows the current state |
+| D41 | The address follows the TV | untested-on-device | Give the TV another DHCP address while the app is open: it reconnects by itself, and Your TVs still has one entry |
+| D42 | Back from the background | untested-on-device | Leave the app for a minute and return: it is connected again within a few seconds and the state is current. Do it once with a cast under way: it shows its real status |
+| D43 | The TV loses its power | untested-on-device | Unplug the TV while the app is open and idle, and note how long the app still shows it as connected: nothing asks an idle connection for a sign of life |
+| D44 | A large video over Wi-Fi with an interruption | untested-on-device | Send one, turn Wi-Fi off for some seconds in the middle: the app says that it was not sent, the TV keeps no part of it, and "Try again" sends it from the start |
+| D45 | Forget tells the TV | untested-on-device | Forget a connected TV: this iPhone is gone from the TV's own list as well |
 
 ## Microphone
 
@@ -38,7 +49,7 @@ to it.
 |---|---|---|---|
 | D20 | The QR code on the TV is read | untested-on-device | From the sofa, point the iPhone at the TV's pairing code: it is read within two seconds, once |
 | D21 | The picture is upright | untested-on-device | Turn the iPhone and an iPad through all orientations while scanning |
-| D22 | The camera prompt | untested-on-device | It appears when the scanner opens, not before, with the app's text. Decline: the app says how to allow it and offers the typed code |
+| D22 | The camera prompt | untested-on-device (the declined state is tested on the simulator) | It appears when the scanner opens, not before, with the app's text. Decline: the scanner explains it, "Allow camera" opens Settings and "Enter the code instead" goes on without the camera |
 
 ## The app and its share extension
 
@@ -50,3 +61,10 @@ to it.
 | D33 | Home Screen quick actions | untested-on-device (the handling is tested on the simulator) | Hold the app's icon: "Remote" and "Send a link" with their pictures. Each opens its screen, with the app running and not running |
 | D34 | AirPlay from the same device while the app is connected | untested-on-device | Mirror the iPhone to the TV and use the app's remote meanwhile |
 | D35 | Backups | untested-on-device | Restore a backup to another device: the app starts with no TV |
+
+## Accessibility
+
+| # | Behaviour | Status | Manual check |
+|---|---|---|---|
+| D50 | Pairing with VoiceOver | untested-on-device | Pair with VoiceOver on: every control is named, the codes are spelled out |
+| D51 | Pairing with the largest text | untested-on-device (rendered in CI) | Pair with the largest accessibility text size: nothing is cut off and every button can be reached |

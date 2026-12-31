@@ -112,6 +112,17 @@ import Testing
         try await withWindow(view) { try await eventually { codes == ["https://tv.example/pair#v=1"] } }
     }
 
+    @Test func aDeclinedCameraReadsNothing() async throws {
+        var scenario = UITestScenario()
+        scenario.scannedCode = "https://tv.example/pair#v=1"
+        scenario.cameraAllowed = false
+        var codes: [String] = []
+        var problems: [QRCodeScannerProblem] = []
+        let view = AppEnvironment.uiTest(scenario).scanner.view({ codes.append($0) }, { problems.append($0) })
+        try await withWindow(view) { try await eventually { problems == [.denied] } }
+        #expect(codes.isEmpty)
+    }
+
     @Test func theProbeSaysWhatWentWrong() async {
         var scenario = UITestScenario()
         // Port 1 on loopback: refused at once.

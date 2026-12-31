@@ -40,8 +40,10 @@ jobs:
           swift format lint --strict --recursive Sources Tests App ShareExtension tools contract/ContractFiles.swift Package.swift
       - name: Shell and Python scripts
         run: |
-          for script in tools/*.sh tools/ci/*.sh; do bash -n "$script"; done
+          for script in tools/*.sh tools/ci/*.sh tools/ci/tests/*.sh; do bash -n "$script"; done
           python3 -m py_compile tools/ci/*.py
+          tools/ci/tests/watch-issue-test.sh
+          python3 tools/ci/tests/simulator_lcov_test.py
 
   # Xcode 26 and iOS 26. The same tests on Xcode 27 and iOS 27 are in ios-27.yml: its runners are too
   # scarce for a check that every pull request waits for (docs/CI.md).
