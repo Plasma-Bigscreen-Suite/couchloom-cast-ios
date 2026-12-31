@@ -30,13 +30,13 @@ expect "a failure opens an issue" push failure failure "" "gh issue create"
 expect "a failure says so" push failure failure "" "failed (tests: failure"
 expect "a further failure is a comment" push failure failure 7 "gh issue comment 7"
 expect "a failed gate counts" push success failure "" "gh issue create"
-# GitHub reports a job that got no runner as `abandoned` to the jobs after it, though the job's own
-# conclusion is `cancelled`.
-for result in cancelled abandoned; do
-  expect "$result after a push is a warning" push $result failure "" "::warning::"
-  expect "$result after a push leaves an open issue alone" push $result failure 7 "::warning::"
-  expect "$result at night opens an issue" schedule $result failure "" "did not run"
-  expect "$result at night is a comment on an open one" schedule $result failure 7 "gh issue comment 7"
-done
+# What the jobs after it are told: `abandoned` when the job got no runner, `cancelled` when it ran into
+# its time limit. Its own page says `cancelled` for both.
+expect "no runner after a push is a warning" push abandoned failure "" "::warning::"
+expect "no runner after a push leaves an open issue alone" push abandoned failure 7 "::warning::"
+expect "no runner at night opens an issue" schedule abandoned failure "" "did not run"
+expect "no runner at night is a comment on an open one" schedule abandoned failure 7 "gh issue comment 7"
+expect "a run that was stopped opens an issue" push cancelled failure "" "gh issue create"
+expect "a run that was stopped says so" push cancelled failure 7 "did not finish"
 [ "$failures" -eq 0 ] && echo "watch-issue.sh: all as expected"
 exit "$((failures > 0))"

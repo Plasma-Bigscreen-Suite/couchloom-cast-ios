@@ -33,8 +33,9 @@ it with the first run that passes. It uses the workflow's own token, no secret. 
 - An open issue of that name means `main` is broken on iOS 27, or that a night's run got no runner;
   the text says which. A run that got none is not a pass: re-run it.
 - After a push a run without a runner only leaves a warning, because the next night runs again. The run
-  itself is red all the same. (To the jobs after it GitHub calls such a job `abandoned`, not
-  `cancelled` as its own page does; the script knows both.)
+  itself is red all the same. (GitHub's page calls such a job cancelled, like one that ran into
+  its time limit. The jobs after it are told `abandoned` and `cancelled`, and the script treats the
+  second as a failure.)
 - No issue and no recent run in the Actions tab means the schedule is off: GitHub disables the
   schedules of a public repository after 60 days without activity. Turn it on again there.
 
