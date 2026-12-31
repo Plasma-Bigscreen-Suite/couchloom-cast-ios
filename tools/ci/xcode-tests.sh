@@ -39,6 +39,12 @@ else
   arguments+=(-project CouchloomCast.xcodeproj -scheme "$scheme")
 fi
 
+# A UI test that hangs is ended after ten minutes, and the next one starts.
+if [ "$scheme" = CouchloomCastUI ]; then
+  arguments+=(-test-timeouts-enabled YES -default-test-execution-time-allowance 600
+    -maximum-test-execution-time-allowance 600)
+fi
+
 # So that counters of an earlier run are never taken for this one's.
 counters="$out/DerivedData/Build/ProfileData/$simulator/Coverage.profdata"
 if [ -e "$counters" ]; then mv "$counters" "$counters.previous"; fi

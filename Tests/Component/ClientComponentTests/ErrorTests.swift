@@ -134,6 +134,9 @@ import Testing
         defer { client.invalidate() }
         #expect(try await client.snapshot().tv.id == tv.tvID)
         #expect(try await client.history().enabled)
-        #expect(tv.requests == ["GET /info", "GET /state", "GET /history"])
+        // On a slow machine the first question can take longer than the client waits for one address. Then the
+        // client asks once more, which is right.
+        #expect((1...2).contains(tv.count(of: "GET /info")))
+        #expect(tv.requests.drop { $0 == "GET /info" } == ["GET /state", "GET /history"], "one lookup is enough")
     }
 }

@@ -7,14 +7,21 @@ import XCTest
 ///     var scenario = UITestScenario()
 ///     scenario.announced = [.init(id: "tv-a", name: "Living Room TV", port: port)]
 ///     let app = launch(scenario)
+///
+/// After the first failure in a class the rest of that class is skipped: the run has failed already, and
+/// tests that wait for what does not come are the slowest ones.
 @MainActor class CastUITestCase: XCTestCase {
+    private static var failedClasses: Set<ObjectIdentifier> = []
     private var servers: [LoopbackServer] = []
 
     override func setUp() async throws {
         continueAfterFailure = false
+        try XCTSkipIf(
+            Self.failedClasses.contains(ObjectIdentifier(Self.self)), "a test of this class failed before")
     }
 
     override func tearDown() async throws {
+        if let testRun, testRun.totalFailureCount > 0 { Self.failedClasses.insert(ObjectIdentifier(Self.self)) }
         for server in servers { server.stop() }
         servers = []
     }

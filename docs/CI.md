@@ -6,7 +6,7 @@
 | Job | Runner | What |
 |---|---|---|
 | `lint` | ubuntu | `swift format lint --strict`; the shell and Python scripts parse; `tools/ci/tests/` |
-| `apple` | macos-26 (Xcode 26, iOS 26) | `apple.yml`: the package's `unit` and `component` levels on macOS with coverage (`tools/ci/package-tests.sh`, the same as `tools/test.sh`). Then on the newest iPhone simulator of that Xcode: every package test; the tests inside the app (`Tests/Hosted` and the transport proofs); the proofs inside an app without ATS keys; the UI tests. Then the UI tests on an iPad simulator (`tools/ci/xcode-tests.sh`) |
+| `apple` | macos-26 (Xcode 26, iOS 26) | `apple.yml`: the package's `unit` and `component` levels on macOS with coverage (`tools/ci/package-tests.sh`, the same as `tools/test.sh`). Then on the newest iPhone simulator of that Xcode: every package test; the tests inside the app (`Tests/Hosted` and the transport proofs); the proofs inside an app without ATS keys; the UI tests (`tools/ci/xcode-tests.sh`). At the same time, in a second macOS job of the same workflow, the UI tests on an iPad simulator |
 | `report` | ubuntu | The shared report: every level's results, coverage merged over all of them, `gates: combined=100` |
 
 A test target is a folder, found by `Package.swift` when it is evaluated. Two things keep a new one from
@@ -15,8 +15,8 @@ being left out while a run reports success: `package-tests.sh` evaluates the man
 the results, on macOS and on the simulator.
 
 The package's **integration** level (`Tests/Integration`) runs on the simulator only, with every other
-package test in the step "Package tests on the simulator"; there is no macOS step for it, to keep the one
-macOS job short. `tools/test.sh integration` runs it on a Mac.
+package test in the step "Package tests on the simulator"; there is no macOS step for it, to keep that
+job short. `tools/test.sh integration` runs it on a Mac.
 
 ## iOS 27
 
@@ -67,10 +67,13 @@ only. Until then `codeql.yml` analyses the workflows.
 
 - Xcode: the default of each runner image (26.x on macos-26, 27.x on xcode-27). swift-format is
   part of the Swift toolchain; the lint job uses the one of the Linux image.
-- macOS runners are scarce, so there is one macOS job per workflow and nothing else runs on macOS.
-  It takes about an hour, of which the UI tests on the iPhone and the iPad are 35 minutes, and is
-  stopped after 150. Every UI test runs twice, so check what needs no whole app in `Tests/Hosted` or in
-  the integration level.
+- macOS runners are scarce, so there are two macOS jobs per run at most and nothing else runs on macOS.
+  Each is stopped after 75 minutes, on the much slower `xcode-27` runners after 150.
+- Every UI test runs twice, on the iPhone and the iPad, so check what needs no whole app in `Tests/Hosted`
+  or in the integration level. What keeps the UI tests short is in `Tests/UI/CouchloomCastUITests/Support`:
+  `waitForExistence` looks at once (XCTest's own waits a second first), and after a failure the rest of
+  that test class is skipped, so fix the first failure and look again. A test that hangs is ended after ten
+  minutes (`tools/ci/xcode-tests.sh`).
 - XcodeGen: `XCODEGEN_VERSION` and `XCODEGEN_SHA256` in `apple.yml`.
 - Actions by commit SHA; Dependabot proposes updates weekly after a 7-day cooldown.
 

@@ -23,6 +23,8 @@ jobs:
     uses: ./.github/workflows/apple.yml
     with:
       runner: xcode-27
+      # These runners take more than twice as long as macos-26, and no pull request waits for them.
+      minutes: 150
 
   # Not named `report`: `report / CI passed` is the required check of ci.yml and must stay one check.
   ios27:
