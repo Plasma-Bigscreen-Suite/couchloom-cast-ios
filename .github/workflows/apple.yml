@@ -143,7 +143,7 @@ jobs:
           if-no-files-found: warn
 
   # The project is built again here. Handing the build over from `apple` would make this job wait for
-  # it, and the build is the small part of both.
+  # it, and the whole run would take longer.
   ipad:
     name: iPad (${{ inputs.runner }})
     runs-on: ${{ inputs.runner }}
