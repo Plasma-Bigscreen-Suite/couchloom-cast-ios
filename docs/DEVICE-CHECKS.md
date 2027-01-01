@@ -68,3 +68,40 @@ to it.
 |---|---|---|---|
 | D50 | Pairing with VoiceOver | untested-on-device | Pair with VoiceOver on: every control is named, the codes are spelled out |
 | D51 | Pairing with the largest text | untested-on-device (rendered in CI) | Pair with the largest accessibility text size: nothing is cut off and every button can be reached |
+
+## Casting, remote, queue and photos
+
+| # | Behaviour | Status | Manual check |
+|---|---|---|---|
+| D60 | What the photo picker gives | untested-on-device | Pick a photo, a HEIC photo, a GIF and a video: each arrives as a file the TV can show, HEIC as JPEG, and no permission is asked |
+| D61 | Files from the Files app | untested-on-device | Choose several, one of them only in iCloud: "Preparing…" shows, then they are handed over |
+| D62 | The paste button | untested-on-device | With a link copied in Safari, then with a text from Messages: the link is there, and iOS shows no paste question |
+| D63 | Haptics on the remote | untested-on-device | Every key is felt once |
+| D64 | Dragging a queue row | untested-on-device (the order is tested in the app on the simulator) | It follows the finger and stays where it was dropped |
+| D65 | VoiceOver on the remote, the sliders and the queue | untested-on-device | Up, OK and Down are found by their names; a swipe up on Volume is louder; "Move down" is among a row's actions |
+| D66 | Real playback | untested-on-device | "Now playing" appears only when the TV plays, and the position runs in step with it |
+
+## Assistant and mirroring
+
+| # | Behaviour | Status | Manual check |
+|---|---|---|---|
+| D70 | Holding the tile while the panel opens | untested-on-device | Hold "Ask" on Home, on an iPhone and an iPad, and talk for five seconds, sliding the finger a little: the panel opens, and recording goes on until the finger lifts |
+| D71 | The first word on a tile in a scrolling list | untested-on-device | Speak at the moment of touching the tile: the transcript has the first word. A scroll view may hold a touch back for about 150 ms |
+| D72 | Scrolling from the tile | untested-on-device | Swipe quickly, starting on the tile: the list scrolls and nothing is recorded |
+| D73 | The microphone prompt | untested-on-device | On a fresh install it appears only after "Use the microphone" or the switch in More. Decline: the panel leads to Settings, and typing works |
+| D74 | The assistant with VoiceOver | untested-on-device | Double-tap the tile: it records, and VoiceOver says nothing until the microphone is off; then it reads the answer |
+| D75 | A film during a request | untested-on-device | Play a film on the TV and ask: it goes on, turned down, and is as loud as before afterwards |
+| D76 | AirPlay by the steps of the Mirror screen | untested-on-device | Follow them on an iPhone and an iPad: the TV has the name shown there and asks for what the screen says. Home on the TV ends it, and so does Stop in the app |
+
+## The share sheet
+
+`ShareExtension/ShareViewController.swift` is built in CI and no test runs it. See D30 to D32 as well.
+
+| # | Behaviour | Status | Manual check |
+|---|---|---|---|
+| D80 | The sheet opens from real apps | untested-on-device (shown inside the app on the simulator) | Share from Safari, YouTube, Spotify, Photos and Files: the link or the file is recognised, and a PDF is refused |
+| D81 | Photos from the library | untested-on-device | Share a HEIC photo, a Live Photo, a RAW photo and a video that is only in iCloud: each arrives and shows on the TV |
+| D82 | Memory with a large video | untested-on-device | Share a video of more than 2 GB: the sheet stays open to the end, and the free space is back afterwards |
+| D83 | Closing ends the transfer | untested-on-device (shown inside the app on the simulator) | Close the sheet in the middle of a large video: the TV's transfer is gone within a few seconds. A swipe down does not close the sheet |
+| D84 | A share waits for the first TV | untested-on-device (tested with two starts of the app on the simulator) | Without a paired TV share a link, then a photo; open the app and pair: the photo is offered, once |
+| D85 | The screen locks during a transfer | untested-on-device | Lock the phone in the middle of a large video: the sheet says what happened, and "Try again" works |
