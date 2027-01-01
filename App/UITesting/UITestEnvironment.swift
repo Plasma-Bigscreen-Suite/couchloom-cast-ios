@@ -1,5 +1,6 @@
 #if DEBUG
     import CouchloomCore
+    import CouchloomFeatures
     import CouchloomPlatform
     import CouchloomTransport
     import SwiftUI
@@ -10,11 +11,12 @@
             var environment = AppEnvironment(
                 pairedTVs: MemoryPairedTVStore(scenario.paired),
                 credentials: MemoryCredentialStore(scenario.tokens),
-                settings: MemorySettingsStore(),
+                settings: MemorySettingsStore(scenario.settings),
                 discovery: ScriptedDiscovery(state: scenario.discovered),
                 resolver: SystemHostResolver(),
                 transports: URLSessionTransportFactory(),
-                microphone: SilentMicrophone(isAllowed: scenario.microphoneAllowed),
+                microphone: SilentMicrophone(
+                    isAllowed: scenario.microphoneAllowed, wasAsked: scenario.microphoneAsked),
                 scanner: .scripted(scenario.scannedCode, isAllowed: scenario.cameraAllowed),
                 haptics: Haptics { _ in }
             )
@@ -29,6 +31,10 @@
     }
 
     extension UITestScenario {
+        var settings: [String: Data] {
+            microphoneTurnedOn ? [SettingKey.assistantMicrophone: Data("true".utf8)] : [:]
+        }
+
         var discovered: DiscoveryState {
             if localNetworkDenied { return .denied }
             return .searching(
@@ -66,7 +72,9 @@
     }
 
     actor MemorySettingsStore: SettingsStore {
-        private var values: [String: Data] = [:]
+        private var values: [String: Data]
+
+        init(_ values: [String: Data]) { self.values = values }
 
         func data(forKey key: String) -> Data? { values[key] }
         func set(_ data: Data?, forKey key: String) { values[key] = data }
@@ -86,15 +94,26 @@
     /// Hears silence in real time, 20 ms at a time.
     actor SilentMicrophone: MicrophoneCapture {
         private let isAllowed: Bool
+        private var wasAsked: Bool
         private var speaking: Task<Void, Never>?
 
-        init(isAllowed: Bool) { self.isAllowed = isAllowed }
+        init(isAllowed: Bool, wasAsked: Bool) {
+            self.isAllowed = isAllowed
+            self.wasAsked = wasAsked
+        }
 
-        func authorization() -> MicrophoneAuthorization { isAllowed ? .granted : .denied }
-        func requestAuthorization() -> Bool { isAllowed }
+        func authorization() -> MicrophoneAuthorization {
+            guard wasAsked else { return .undetermined }
+            return isAllowed ? .granted : .denied
+        }
+
+        func requestAuthorization() -> Bool {
+            wasAsked = true
+            return isAllowed
+        }
 
         func start() throws -> AsyncThrowingStream<Data, any Error> {
-            guard isAllowed else { throw MicrophoneError.notAuthorized }
+            guard authorization() == .granted else { throw MicrophoneError.notAuthorized }
             stop()
             let (stream, output) = AsyncThrowingStream.makeStream(of: Data.self, throwing: (any Error).self)
             speaking = Task {

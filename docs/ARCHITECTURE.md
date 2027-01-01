@@ -57,7 +57,8 @@ identities, the fixture reader).
 with a `UITestScenario` in the launch environment (`COUCHLOOM_UI_TEST`): which TVs discovery lists,
 what is paired, what the QR scanner reads. Everything is kept in memory, or with `storage` under a name,
 so that it survives a relaunch. Connections are real. Declined permissions: `cameraAllowed = false`,
-`microphoneAllowed = false`, `localNetworkDenied = true`.
+`microphoneAllowed = false`, `localNetworkDenied = true`. With `microphoneAsked = false` iOS has not asked
+about the microphone yet.
 
 ## Colours and texts are in code
 
