@@ -60,6 +60,46 @@ struct VoiceTurnMachineTests {
         #expect(machine.deadline == .milliseconds(1100), "the end of the tail")
     }
 
+    /// The finger was on the button for a moment, and the busy device said so late.
+    @Test func aTapThatIsToldLateIsNoHold() throws {
+        var desk = try TurnDesk.holdListening()
+        #expect(desk.state.isHeld)
+        desk.on(.tapped)
+        #expect(!desk.state.isHeld)
+        #expect(desk.report.mode == .tap)
+        desk.speak(3000)
+        #expect(desk.state.phase == .listening, "it goes on listening")
+        #expect(desk.said == ["start"])
+        // And ends like any other tap's.
+        desk.on(.press)
+        desk.on(.tapped)
+        desk.pass(200)
+        desk.on(.microphoneEnded(nil))
+        #expect(desk.said == ["start", "audio_end"])
+        desk.on(.tapped)
+        #expect(desk.report.mode == .tap)
+    }
+
+    @Test func aTapThatIsToldBeforeTheTimerIsAskedIsToldToTheTV() throws {
+        var machine = TurnDesk().machine
+        _ = machine.handle(.press, at: .zero)
+        _ = machine.handle(.socketOpen, at: .milliseconds(10))
+        let effects = machine.handle(.tapped, at: .milliseconds(900))
+        #expect(machine.report.mode == .tap)
+        let messages = effects.compactMap { if case .send(.text(let text)) = $0 { text } else { nil } }
+        #expect(try messages.map { try jsonObject($0)["mode"] as? String } == ["tap"])
+    }
+
+    @Test func aTapAfterTheEndOfAHoldChangesNothing() throws {
+        var desk = try TurnDesk.holdListening()
+        desk.on(.release)
+        desk.on(.tapped)
+        desk.pass(200)
+        desk.on(.microphoneEnded(nil))
+        #expect(desk.said == ["start", "audio_end"])
+        #expect(desk.report.mode == .hold)
+    }
+
     @Test func lettingGoKeepsTheLastSyllable() throws {
         var desk = try TurnDesk.holdListening()
         desk.speak(200)
