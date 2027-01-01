@@ -160,9 +160,6 @@ schemes:
         CouchloomCast: all
     test:
       gatherCoverageData: true
-      # No film of every test: on CI's small machines it nearly doubled the load (docs/CI.md). A
-      # test that fails adds a picture of the screen (CastUITestCase).
-      captureScreenshotsAutomatically: false
       targets:
         - CouchloomCastUITests
   ATSProbe:

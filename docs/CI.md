@@ -77,12 +77,6 @@ only. Until then `codeql.yml` analyses the workflows.
   wait up to five minutes for the runner to come to rest (`tools/ci/wait-until-idle.sh`): a simulator that
   was just booted can stand still for minutes. The iPhone's has been up for long enough by then. A test that hangs is ended after ten
   minutes (`tools/ci/xcode-tests.sh`).
-- The UI tests run one after another on one simulator, after the build. A booted simulator alone is
-  several hundred processes, so the load is 30 to 100 on a runner's three processors before the first
-  test. Xcode also films every UI test by default; that is off (`captureScreenshotsAutomatically` in
-  `project.yml`). The same 17 tests on an iPad simulator, one run each, took 480 s with the film and 299 s
-  without, at a middle load of 191 and 105. A failed test leaves a picture of its last screen in the result
-  bundle instead (`CastUITestCase`).
 - XcodeGen: `XCODEGEN_VERSION` and `XCODEGEN_SHA256` in `apple.yml`.
 - Actions by commit SHA; Dependabot proposes updates weekly after a 7-day cooldown.
 
