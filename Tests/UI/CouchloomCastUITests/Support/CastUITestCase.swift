@@ -28,7 +28,13 @@ import XCTest
     }
 
     override func tearDown() async throws {
-        if Self.hasFailed, let failure = Self.failure { try Data().write(to: failure) }
+        if Self.hasFailed {
+            // Xcode's own recording is off (project.yml).
+            let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            picture.lifetime = .keepAlways
+            add(picture)
+            if let failure = Self.failure { try Data().write(to: failure) }
+        }
         for server in servers { server.stop() }
         servers = []
     }

@@ -120,4 +120,8 @@ Known, and not done yet:
   button it should not have. A TV's code that the camera reads at once would do that to the pairing screen.
 - `VoiceUITests.testSpeaking` can fail when a runner stands still for more than 400 ms in the middle of a tap:
   the tap then counts as holding.
-- `ShareUITests.testTheSettingsOfSharing` once lost a tap on a busy runner.
+- Three UI tests each lost one tap on a loaded runner: `ShareUITests.testTheSettingsOfSharing`,
+  `PairingUITests.testDeclinedThenClosedThenCanceled` and, on iOS 27,
+  `TVsUITests.testTheConnectionIsLostAndComesBack`. Each time the tap was on a line of a list, seconds after
+  the screen had come to rest, and nothing reacted. Xcode's recording, which loaded the runner most of what
+  could be taken away, is off since then (`docs/CI.md`). If it happens again, look for a cause in the lists.
