@@ -91,6 +91,15 @@ public final class VoiceTurn: @unchecked Sendable {
     /// VoiceOver's activation is `press()` and `release()` at once.
     public func release() { feed(.release) }
 
+    /// The same when it is known how long the finger was on the button. That counts, not when it is told: a
+    /// busy device may tell of a quick tap so late that it passed for a hold, which would cut the speech off.
+    public func release(after held: Duration) {
+        feed(Self.isTap(held) ? .tapped : .release)
+    }
+
+    /// Whether a press of this length is a tap.
+    public static func isTap(_ held: Duration) -> Bool { held < VoiceTurnMachine.Limit.tap }
+
     /// Sends a typed request instead of speech. Only the first input of a turn begins it.
     public func send(_ text: VoiceRequestText) { feed(.text(text)) }
 
@@ -248,6 +257,7 @@ public final class VoiceTurn: @unchecked Sendable {
     /// Sends in order, one message at a time, so what waits is known.
     private func transmit(on connection: any WebSocketConnection) async {
         for await message in outbox {
+            if case .binary = message, !lock.withLock({ machine.takesSound }) { continue }
             // A send that fails is followed by the end of `receive`, which says why.
             guard (try? await connection.send(message)) != nil else { return }
             if case .binary(let sound) = message { feed(.sent(sound.count)) }

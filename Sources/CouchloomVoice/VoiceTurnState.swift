@@ -86,7 +86,7 @@ public struct VoiceTurnReport: Sendable, Equatable, CustomStringConvertible {
     public internal(set) var isText = false
     public internal(set) var destination: VoiceDestination
     public internal(set) var marks: [Mark: Duration] = [:]
-    /// Bytes of speech recorded and sent, and the most that waited for the network at any moment.
+    /// Bytes of speech recorded and given out to be sent, and the most that waited for the network at any moment.
     public internal(set) var recordedBytes = 0
     public internal(set) var sentBytes = 0
     public internal(set) var mostWaitingBytes = 0
