@@ -77,6 +77,11 @@ only. Until then `codeql.yml` analyses the workflows.
   wait up to five minutes for the runner to come to rest (`tools/ci/wait-until-idle.sh`): a simulator that
   was just booted can stand still for minutes. The iPhone's has been up for long enough by then. A test that hangs is ended after ten
   minutes (`tools/ci/xcode-tests.sh`).
+- A load of 100 to 500 on the three processors is the simulator itself. Measured with nothing else of ours
+  running, a boot takes it from 25 to over 500 within five minutes: 120 to 155 processes of iOS wait for a
+  processor at once, and it sinks slowly. The UI tests run one after another on one simulator, and the build
+  is over before they start. Leaving out Xcode's recording was tried: the same tests, in turns on one
+  runner, took 8% less time at the same load, so it stays, because it shows what went wrong.
 - XcodeGen: `XCODEGEN_VERSION` and `XCODEGEN_SHA256` in `apple.yml`.
 - Actions by commit SHA; Dependabot proposes updates weekly after a 7-day cooldown.
 
