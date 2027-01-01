@@ -122,6 +122,6 @@ Known, and not done yet:
   the tap then counts as holding.
 - Three UI tests each lost one tap on a loaded runner: `ShareUITests.testTheSettingsOfSharing`,
   `PairingUITests.testDeclinedThenClosedThenCanceled` and, on iOS 27,
-  `TVsUITests.testTheConnectionIsLostAndComesBack`. Each time the tap was on a line of a list, seconds after
-  the screen had come to rest, and nothing reacted. Xcode's recording, which loaded the runner most of what
+  `TVsUITests.testTheConnectionIsLostAndComesBack`. Each time the tap was on a line of a list. In the first
+  two the recording shows a screen that had been at rest for more than a second and did not react. Xcode's recording, which loaded the runner most of what
   could be taken away, is off since then (`docs/CI.md`). If it happens again, look for a cause in the lists.
