@@ -51,8 +51,11 @@ import XCTest
     }
 
     /// Starts the app with nothing but what the scenario gives it.
-    @discardableResult func launch(_ scenario: UITestScenario = UITestScenario()) -> XCUIApplication {
+    @discardableResult func launch(
+        _ scenario: UITestScenario = UITestScenario(), arguments: [String] = []
+    ) -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments = arguments
         app.launchEnvironment = scenario.environment
         app.launch()
         return app

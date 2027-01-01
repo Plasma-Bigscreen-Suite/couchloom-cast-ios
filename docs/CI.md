@@ -49,6 +49,13 @@ the largest text. The PNG files are the artifact `files-screens` of each run. No
 in CI, because the drawing changes with every Xcode; to compare before and after, take the artifacts
 of two runs on the same runner. `ScreenRenderer.render` says how a feature adds its screens.
 
+## Accessibility
+
+`AccessibilityUITests` goes through pairing, the sections, sending a link, the share sheet and the
+assistant with the largest text, on the iPhone and the iPad: every step is done, and the main buttons can
+be scrolled to and are not cut off. On each screen Apple's audit checks names, traits and the size of what
+can be touched. Contrast and clipped text are for a person to judge, from the rendered screens.
+
 ## Why the jobs are written here
 
 The shared CI (`shreyasajj/ci`) has reusable workflows for Gradle, Node, Python and C++, none for
