@@ -10,7 +10,6 @@ ROOT/App are kept, with paths relative to ROOT.
 """
 
 import os
-import re
 import subprocess
 import sys
 
@@ -31,19 +30,6 @@ def binaries(products: str) -> list[str]:
     return sorted(found)
 
 
-def counted(line: str) -> str:
-    """The line with 0 for a count below zero.
-
-    llvm-cov works some counts out by subtraction, and for a few SwiftUI bodies that gives less than
-    nothing, written as almost 2^64. The report cannot read that and then takes the line as not run,
-    whatever the other levels say. 0 claims nothing: another level still has to run the line.
-    """
-    match = re.fullmatch(r"(DA:\d+,|FNDA:)(\d+)(.*)", line)
-    if match and int(match[2]) >= 2**63:
-        return f"{match[1]}0{match[3]}"
-    return line
-
-
 def keep(lcov: str, root: str) -> str:
     prefix = os.path.realpath(root) + "/"
     out: list[str] = []
@@ -55,7 +41,7 @@ def keep(lcov: str, root: str) -> str:
             keeping = relative.startswith(KEPT)
             line = f"SF:{relative}"
         if keeping:
-            out.append(counted(line))
+            out.append(line)
     return "\n".join(out) + ("\n" if out else "")
 
 

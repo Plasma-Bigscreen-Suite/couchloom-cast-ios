@@ -4,10 +4,12 @@
     coverage_excludes.py EXCLUDES LCOV
 
 Fails on a line of EXCLUDES without a reason, and on an excluded path that is not a file of the
-repository any more, so the list cannot outlive what it names.
+repository any more, so the list cannot outlive what it names. Every LCOV file passes here, so this is
+also where counts below zero become 0 (`counted`).
 """
 
 import os
+import re
 import sys
 
 
@@ -24,6 +26,19 @@ def excluded(text: str) -> list[str]:
     return paths
 
 
+def counted(line: str) -> str:
+    """The line with 0 for a count below zero.
+
+    llvm-cov works some counts out by subtraction, and now and then that gives less than nothing, written
+    as almost 2^64. The report cannot read that and then takes the line as not run, whatever the other
+    levels say. 0 claims nothing: another level still has to run the line.
+    """
+    match = re.fullmatch(r"(DA:\d+,|FNDA:)(\d+)(.*)", line)
+    if match and int(match[2]) >= 2**63:
+        return f"{match[1]}0{match[3]}"
+    return line
+
+
 def drop(lcov: str, paths: list[str]) -> str:
     out: list[str] = []
     skipping = False
@@ -31,7 +46,7 @@ def drop(lcov: str, paths: list[str]) -> str:
         if line.startswith("SF:"):
             skipping = line[3:] in paths
         if not skipping:
-            out.append(line)
+            out.append(counted(line))
         if line == "end_of_record":
             skipping = False
     return "\n".join(out) + ("\n" if out else "")

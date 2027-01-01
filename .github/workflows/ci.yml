@@ -44,6 +44,7 @@ jobs:
           python3 -m py_compile tools/ci/*.py
           tools/ci/tests/watch-issue-test.sh
           python3 tools/ci/tests/simulator_lcov_test.py
+          python3 tools/ci/tests/coverage_excludes_test.py
 
   # Xcode 26 and iOS 26. The same tests on Xcode 27 and iOS 27 are in ios-27.yml: its runners are too
   # scarce for a check that every pull request waits for (docs/CI.md).
