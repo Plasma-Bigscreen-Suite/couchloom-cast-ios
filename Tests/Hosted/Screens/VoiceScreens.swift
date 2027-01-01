@@ -182,8 +182,8 @@ private struct NoSound: MicrophoneCapture {
         let control = TouchControl()
         let told = Told()
         control.down = { told.all.append("down") }
-        control.up = { told.all.append("up") }
-        control.lost = { told.all.append("lost") }
+        control.up = { told.all.append("up" + ($0.map { " \(Int(($0 / .milliseconds(1)).rounded()))" } ?? "")) }
+        control.lost = { told.all.append("lost" + ($0.map { " \(Int(($0 / .milliseconds(1)).rounded()))" } ?? "")) }
         return (control, told)
     }
 
@@ -197,6 +197,22 @@ private struct NoSound: MicrophoneCapture {
         control.touchesEnded([], with: nil)
         control.touchesEnded([], with: nil)
         #expect(told.all == ["down", "up"])
+    }
+
+    private final class Moment: UIEvent {
+        private let time: TimeInterval
+        override var timestamp: TimeInterval { time }
+        init(_ time: TimeInterval) { self.time = time }
+    }
+
+    /// The touch's own times count, not when the app gets to hear of them.
+    @Test func itSaysHowLongTheFingerWasThere() {
+        let (control, told) = control()
+        control.touchesBegan([], with: Moment(10))
+        control.touchesEnded([], with: Moment(10.05))
+        control.touchesBegan([], with: Moment(20))
+        control.touchesCancelled([], with: Moment(21))
+        #expect(told.all == ["down", "up 50", "down", "lost 1000"])
     }
 
     @Test func aTouchTheSystemTakes() {

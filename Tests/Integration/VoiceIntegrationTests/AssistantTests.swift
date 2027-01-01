@@ -240,6 +240,38 @@ import Testing
         }
     }
 
+    /// A busy phone hears of the end of a quick tap when the press has long passed for a hold.
+    @Test(arguments: [true, false])
+    func aTapToldLateGoesOnListening(isTaken: Bool) async throws {
+        try await withPhone { phone, tv in
+            let model = try await phone.assistant()
+            model.press()
+            try await eventually { model.state.phase == .listening && model.state.isHeld }
+            if isTaken { model.losePress(after: .milliseconds(50)) } else { model.release(after: .milliseconds(50)) }
+            #expect(!model.state.isHeld)
+            #expect(model.state.phase == .listening)
+            // The next tap sends it.
+            model.press()
+            model.release(after: .milliseconds(50))
+            try await eventually { model.isAnswered }
+            #expect(tv.voiceTurns[0].messages.map { $0["type"] } == ["start", "audio_end"])
+        }
+    }
+
+    @Test func aHoldEndsWhenTheFingerLeaves() async throws {
+        try await withPhone { phone, tv in
+            let model = try await phone.assistant()
+            model.press()
+            try await eventually { model.state.phase == .listening && model.state.isHeld }
+            model.release(after: .seconds(1))
+            try await eventually { model.isAnswered }
+            model.press()
+            try await eventually { model.state.phase == .listening && model.state.isHeld }
+            model.losePress(after: .seconds(1))
+            #expect(model.state.outcome == .cancelled(mayHaveBeenCarriedOut: false))
+        }
+    }
+
     @Test func losingTheHeldButtonSendsNothing() async throws {
         try await withPhone { phone, tv in
             let model = try await phone.assistant()

@@ -114,7 +114,9 @@ import Testing
 
     @Test func aTapWithoutATouch() {
         var told: [String] = []
-        PressToTalk(label: "Speak", down: { told.append("down") }, up: { told.append("up") }, lost: {}).tap()
-        #expect(told == ["down", "up"])
+        PressToTalk(
+            label: "Speak", down: { told.append("down") }, up: { told.append("up \($0 == .zero)") }, lost: { _ in }
+        ).tap()
+        #expect(told == ["down", "up true"])
     }
 }

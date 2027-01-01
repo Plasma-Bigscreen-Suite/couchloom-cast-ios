@@ -271,14 +271,17 @@ public enum AssistantBlock: Sendable, Equatable {
         begin(typed: nil) { $0.press() }
     }
 
-    /// The button went up.
-    public func release() { tell { $0.release() } }
+    /// The button went up. `held`: how long the finger was on it, when that is known.
+    public func release(after held: Duration? = nil) {
+        tell { if let held { $0.release(after: held) } else { $0.release() } }
+    }
 
     /// The touch was taken away: the button went, or the system took it. Nobody meant to send what was said
     /// so far while holding. A short press stays the tap it was: the panel that opens over the button takes
     /// its touch, and the panel shows that the microphone is on.
-    public func losePress() {
-        if pressBegan, isSpeaking, state.isHeld { tell { $0.cancel() } } else { release() }
+    public func losePress(after held: Duration? = nil) {
+        let isTap = held.map(VoiceTurn.isTap) ?? !state.isHeld
+        if pressBegan, isSpeaking, !isTap { tell { $0.cancel() } } else { release(after: held) }
     }
 
     // MARK: Typing

@@ -7,9 +7,11 @@ struct PressToTalk: ViewModifier {
     let label: String
     var value = ""
     let down: () -> Void
-    let up: () -> Void
+    /// With the time the finger was on it, by the touch's own clock: a busy app hears of both ends late, and
+    /// not equally late. Nil when it is not known.
+    let up: (Duration?) -> Void
     /// The button went away under the finger, or the system took the touch.
-    let lost: () -> Void
+    let lost: (Duration?) -> Void
 
     func body(content: Content) -> some View {
         content
@@ -24,7 +26,7 @@ struct PressToTalk: ViewModifier {
     /// What VoiceOver and a keyboard do instead of touching.
     func tap() {
         down()
-        up()
+        up(.zero)
     }
 
     @ViewBuilder private var touches: some View {
@@ -41,8 +43,8 @@ struct PressToTalk: ViewModifier {
     /// a touch ended.
     private struct TouchArea: UIViewRepresentable {
         let down: () -> Void
-        let up: () -> Void
-        let lost: () -> Void
+        let up: (Duration?) -> Void
+        let lost: (Duration?) -> Void
 
         func makeUIView(context: Context) -> TouchControl {
             let control = TouchControl()
@@ -62,35 +64,37 @@ struct PressToTalk: ViewModifier {
     final class TouchControl: UIControl {
         var isOn = true
         var down = {}
-        var up = {}
-        var lost = {}
+        var up: (Duration?) -> Void = { _ in }
+        var lost: (Duration?) -> Void = { _ in }
         private var isPressed = false
+        private var began: TimeInterval?
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
             guard isOn, !isPressed else { return }
             isPressed = true
+            began = event?.timestamp
             down()
         }
 
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {}
 
-        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { end(up) }
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { end(event, up) }
 
-        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { end(lost) }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { end(event, lost) }
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            if window == nil { end(lost) }
+            if window == nil { end(nil, lost) }
         }
 
         /// Neither scrolling nor pulling the panel down begins on a finger that talks. A quick swipe that only
         /// starts here still scrolls: a scroll view keeps such a touch to itself.
         override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool { !isPressed }
 
-        private func end(_ tell: () -> Void) {
+        private func end(_ event: UIEvent?, _ tell: (Duration?) -> Void) {
             guard isPressed else { return }
             isPressed = false
-            tell()
+            if let began, let ended = event?.timestamp { tell(.seconds(ended - began)) } else { tell(nil) }
         }
     }
 #endif

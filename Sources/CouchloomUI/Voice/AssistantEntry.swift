@@ -29,7 +29,8 @@ struct AssistantEntry: View {
             face(isTyping: model.block == nil && !model.canSpeak, isDimmed: model.block != nil)
                 .modifier(
                     PressToTalk(
-                        label: words.label, value: words.value, down: { press(model) }, up: { release(model) },
+                        label: words.label, value: words.value, down: { press(model) },
+                        up: { release(model, after: $0) },
                         lost: model.losePress)
                 )
                 .assistantPanel(isOpen: $isOpen, model: model)
@@ -42,8 +43,8 @@ struct AssistantEntry: View {
         model.press()
     }
 
-    private func release(_ model: AssistantModel) {
-        if isOpen { return model.release() }
+    private func release(_ model: AssistantModel, after held: Duration?) {
+        if isOpen { return model.release(after: held) }
         model.open()
         isOpen = true
     }

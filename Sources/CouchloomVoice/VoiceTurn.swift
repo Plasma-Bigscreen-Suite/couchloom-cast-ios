@@ -91,6 +91,15 @@ public final class VoiceTurn: @unchecked Sendable {
     /// VoiceOver's activation is `press()` and `release()` at once.
     public func release() { feed(.release) }
 
+    /// The same when it is known how long the finger was on the button. That counts, not when it is told: a
+    /// busy device may tell of a quick tap so late that it passed for a hold, which would cut the speech off.
+    public func release(after held: Duration) {
+        feed(Self.isTap(held) ? .tapped : .release)
+    }
+
+    /// Whether a press of this length is a tap.
+    public static func isTap(_ held: Duration) -> Bool { held < VoiceTurnMachine.Limit.tap }
+
     /// Sends a typed request instead of speech. Only the first input of a turn begins it.
     public func send(_ text: VoiceRequestText) { feed(.text(text)) }
 

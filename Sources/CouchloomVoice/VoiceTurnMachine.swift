@@ -7,6 +7,9 @@ import Foundation
 struct VoiceTurnMachine: Sendable {
     enum Event: Sendable {
         case press, release
+        /// The button went up, and the finger was on it for less than `Limit.tap`. On a busy device this is
+        /// told late, when the press already passed for a hold.
+        case tapped
         case text(VoiceRequestText)
         case cancel
         /// The app is no longer in front, or the device is locked.
@@ -150,6 +153,7 @@ struct VoiceTurnMachine: Sendable {
         let before = state
         let wasOver = isOver
         effects = []
+        if case .tapped = event, timers[.tap] != nil { decide(.tap, now) }
         expire(now)
         apply(event, now)
         // Once, however much changed.
@@ -179,6 +183,7 @@ struct VoiceTurnMachine: Sendable {
 
         case .press: press(now)
         case .release: release(now)
+        case .tapped: tapped()
         case .text(let text): begin(text, now)
         case .cancel: cancel(now)
         case .leftForeground:
@@ -268,6 +273,15 @@ struct VoiceTurnMachine: Sendable {
         case .hold: endSpeech(after: Limit.tail, now)
         case .tap: break
         }
+    }
+
+    /// It was no hold after all: the person speaks on, and a second tap ends it. The TV may have been told of
+    /// a hold; then it waits for `audio_end`, which this device sends in either case.
+    private mutating func tapped() {
+        guard mode == .hold, !ending else { return }
+        mode = .tap
+        report.mode = .tap
+        state.isHeld = false
     }
 
     private mutating func decide(_ mode: VoiceMode, _ now: Duration) {
