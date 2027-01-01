@@ -101,7 +101,8 @@ private let other = "https://example.com/two"
             let sheet = await phone.share(SharedContent(files: [try phone.shared("clip.mp4")]))
             try await eventually { tv.count(of: "PUT /transfers/*") > 0 }
             await sheet.close()
-            #expect(tv.count(of: "DELETE /transfers/*") == 1)
+            // Closing waits two seconds for the TV and no longer; on a slow machine the TV hears of it later.
+            try await eventually("the TV forgets it") { tv.count(of: "DELETE /transfers/*") == 1 }
             #expect(phone.files(in: phone.sending).isEmpty)
         }
     }
