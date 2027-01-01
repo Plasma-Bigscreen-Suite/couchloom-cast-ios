@@ -169,6 +169,8 @@ jobs:
         uses: shreyasajj/ci/actions/test-level@latest
         env:
           RUN_NAME: CouchloomCastUI-ipad
+          # This simulator has only just been booted. The iPhone's has been up for twenty minutes.
+          WAIT_UNTIL_IDLE: 1
         with:
           level: integration
           id: ios-ui-ipad-${{ inputs.runner }}
