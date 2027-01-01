@@ -72,6 +72,7 @@ public final class FakeReceiver: @unchecked Sendable {
     var resolved = JSON.fixture("responses/resolve.json")
     var started = "playing"
     var quiet = false
+    var pollTime = Duration.seconds(25)
     var files: [String: Data] = [:]
     var chunk = 65536
     var transferEnd = "ready"
@@ -95,6 +96,13 @@ public final class FakeReceiver: @unchecked Sendable {
         tv.trust()
         try await tv.start()
         return tv
+    }
+
+    /// How long the long poll for a pairing waits for an answer: 25 seconds, as the contract says. The phone
+    /// gives up after 35.
+    public var pairingPoll: Duration {
+        get { lock.withLock { pollTime } }
+        set { lock.withLock { pollTime = newValue } }
     }
 
     // MARK: The server
