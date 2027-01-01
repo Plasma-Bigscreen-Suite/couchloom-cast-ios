@@ -40,16 +40,17 @@ public final class URLSessionReceiverTransport: NSObject, ReceiverTransport, @un
     }
 
     public func invalidate() {
-        let (old, upgrading) = lock.withLock {
+        let (old, mayBeUpgrading) = lock.withLock {
             let old = session
             session = nil
-            return (old, sockets.filter { keyAccepted && !$0.value.isOpen })
+            return (old, keyAccepted ? sockets : [:])
         }
         guard let old else { return }
+        // One that opens just now is ended below like any other: `didOpenWithProtocol` left it alone.
+        let upgrading = mayBeUpgrading.filter { $0.value.giveUp() }
         guard !upgrading.isEmpty else { return old.invalidateAndCancel() }
         // Cancelling these could leave their connections open (`connect`). They go on by themselves and
         // are closed if they open; everything else ends now, and the session after the last of them.
-        for socket in upgrading.values { socket.opened.fulfill(.cancelled) }
         old.getAllTasks { tasks in
             for task in tasks where upgrading[task.taskIdentifier] == nil { task.cancel() }
             old.finishTasksAndInvalidate()
@@ -101,7 +102,7 @@ public final class URLSessionReceiverTransport: NSObject, ReceiverTransport, @un
             // so does invalidating the session. So once the upgrade may be on its way the task goes on
             // by itself, and is closed if it opens (`didOpenWithProtocol`).
             let mayBeUpgrading = lock.withLock { keyAccepted }
-            socket.opened.fulfill(.cancelled)
+            _ = socket.giveUp()
             if !mayBeUpgrading { task.cancel() }
         }
         if let error { throw error }
@@ -211,9 +212,8 @@ extension URLSessionReceiverTransport: URLSessionTaskDelegate, URLSessionWebSock
         _ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?
     ) {
         guard let socket = socket(for: webSocketTask, remove: false) else { return }
-        socket.opened.fulfill(nil)
         // Nobody waits for it any more.
-        if !socket.isOpen { webSocketTask.cancel(with: .goingAway, reason: nil) }
+        if !socket.open() { webSocketTask.cancel(with: .goingAway, reason: nil) }
     }
 
     public func urlSession(
@@ -249,6 +249,19 @@ final class SocketState: Sendable {
 
     /// It opened, and somebody was still waiting for it.
     var isOpen: Bool { opened.current == .some(nil) }
+
+    /// The upgrade succeeded. False: it was given up before, and whoever calls this closes it.
+    func open() -> Bool {
+        opened.fulfill(nil)
+        return isOpen
+    }
+
+    /// Nobody waits for it any more. False: it had opened, so `open()` does not close it. Asking `isOpen`
+    /// first and giving up after leaves a gap in which it opens and nobody closes it.
+    func giveUp() -> Bool {
+        opened.fulfill(.cancelled)
+        return !isOpen
+    }
 }
 
 final class URLSessionWebSocketConnection: WebSocketConnection, @unchecked Sendable {
