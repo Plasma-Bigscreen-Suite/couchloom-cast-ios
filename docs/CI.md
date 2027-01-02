@@ -49,6 +49,13 @@ the largest text. The PNG files are the artifact `files-screens` of each run. No
 in CI, because the drawing changes with every Xcode; to compare before and after, take the artifacts
 of two runs on the same runner. `ScreenRenderer.render` says how a feature adds its screens.
 
+## Accessibility
+
+`AccessibilityUITests` goes through pairing, the sections, sending a link, the share sheet and the
+assistant with the largest text, on the iPhone and the iPad: every step is done, and the main buttons can
+be scrolled to and are not cut off. On each screen Apple's audit checks names, traits and the size of what
+can be touched. Contrast and clipped text are for a person to judge, from the rendered screens.
+
 ## Why the jobs are written here
 
 The shared CI (`shreyasajj/ci`) has reusable workflows for Gradle, Node, Python and C++, none for
@@ -68,8 +75,8 @@ only. Until then `codeql.yml` analyses the workflows.
 - Xcode: the default of each runner image (26.x on macos-26, 27.x on xcode-27). swift-format is
   part of the Swift toolchain; the lint job uses the one of the Linux image.
 - macOS runners are scarce, so there are two macOS jobs per run at most and nothing else runs on macOS.
-  With 56 UI tests they take up to 50 (`Apple`) and 40 minutes (`iPad`). Each is stopped after 75, on the
-  slower `xcode-27` runners after 150 minutes.
+  With about 60 UI tests they took 37 to 60 (`Apple`) and 33 to 42 minutes (`iPad`), depending on the runner.
+  Each is stopped after 75, on the slower `xcode-27` runners after 150 minutes.
 - Every UI test runs twice, on the iPhone and the iPad, so check what needs no whole app in `Tests/Hosted`
   or in the integration level. What keeps the UI tests short is in `Tests/UI/CouchloomCastUITests/Support`:
   `waitForExistence` looks at once (XCTest's own waits a second first), and after a failure the rest of

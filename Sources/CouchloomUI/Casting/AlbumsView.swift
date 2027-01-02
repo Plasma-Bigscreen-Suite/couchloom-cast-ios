@@ -70,6 +70,7 @@ struct AlbumView: View {
     let context: FeatureContext
     @Bindable var model: AlbumModel
     let close: () -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         content
@@ -126,7 +127,11 @@ struct AlbumView: View {
             Text("Immich · \(PlaybackWords.count(photos.count, "item", "items"))")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            HStack {
+            // Words this large do not fit beside each other.
+            let layout =
+                textSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            layout {
                 Label("Display only", systemImage: "eye")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.loom)
@@ -134,7 +139,7 @@ struct AlbumView: View {
                     .padding(.vertical, 6)
                     .background(.loomTint, in: .capsule)
                     .accessibilityLabel("Display only. Nothing in Immich changes.")
-                Spacer()
+                if !textSize.isAccessibilitySize { Spacer() }
                 Button(model.isWhole ? "Select none" : "Select all", action: model.toggleAll).frame(minHeight: 44)
             }
         }

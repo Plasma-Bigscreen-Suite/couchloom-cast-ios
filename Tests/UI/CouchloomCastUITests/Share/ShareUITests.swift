@@ -168,7 +168,8 @@ final class ShareUITests: CastUITestCase {
     }
 
     func testClosingEndsATransfer() async throws {
-        tv.delay("PUT /transfers/*", by: .seconds(3))
+        // Longer than a tap takes on a slow machine: the file must still be on its way.
+        tv.delay("PUT /transfers/*", by: .seconds(30))
         let app = launch(shared { $0.files = [.init(name: "one.mp4")] })
         app.assertSays("Sending to TV")
         app.close()
