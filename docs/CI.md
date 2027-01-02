@@ -75,8 +75,8 @@ only. Until then `codeql.yml` analyses the workflows.
 - Xcode: the default of each runner image (26.x on macos-26, 27.x on xcode-27). swift-format is
   part of the Swift toolchain; the lint job uses the one of the Linux image.
 - macOS runners are scarce, so there are two macOS jobs per run at most and nothing else runs on macOS.
-  With 56 UI tests they take up to 50 (`Apple`) and 40 minutes (`iPad`). Each is stopped after 75, on the
-  slower `xcode-27` runners after 150 minutes.
+  With about 60 UI tests they took 37 to 60 (`Apple`) and 33 to 42 minutes (`iPad`), depending on the runner.
+  Each is stopped after 75, on the slower `xcode-27` runners after 150 minutes.
 - Every UI test runs twice, on the iPhone and the iPad, so check what needs no whole app in `Tests/Hosted`
   or in the integration level. What keeps the UI tests short is in `Tests/UI/CouchloomCastUITests/Support`:
   `waitForExistence` looks at once (XCTest's own waits a second first), and after a failure the rest of
