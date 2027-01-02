@@ -105,3 +105,23 @@ reviewed, merges badly, and could not be checked on a machine without Xcode. Sch
 
 `ContractCopyTests` fails when the files and the manifest disagree or the stamp names another
 protocol. `ContractFixtures.value("responses/info.json")` reads a fixture in a test.
+
+## Follow-ups
+
+Known, and not done yet:
+
+- `EventStream` has no heartbeat: a TV that lost its power may go on showing as connected while nothing is
+  sent (D43). `WebSocketConnection.ping()` is there for it.
+- The sentences about how far a cast is exist twice, in `QuickShareWords` (the share sheet) and `CastWords`
+  (the app's screens).
+- `FileOffer(PickedFile)` sets `isCopy = false`, so the copies of picked files stay in the temporary folder
+  `picked` after they were sent, for up to a day.
+- `ShareExtension/ShareViewController.swift` is built but no test runs it.
+- On iOS 27 a screen that is pushed while another is still sliding in loses its title and shows a back
+  button it should not have. A TV's code that the camera reads at once would do that to the pairing screen.
+- `VoiceUITests.testSpeaking` can fail when a runner stands still for more than 400 ms in the middle of a tap:
+  the tap then counts as holding.
+- Two UI tests each lost one tap on CI: `ShareUITests.testTheSettingsOfSharing` and
+  `PairingUITests.testDeclinedThenClosedThenCanceled`, both on a line of a list. The recording shows a screen
+  that had been at rest for more than a second and did not react. The cause is not known. If it happens
+  again, start from the recording in the result bundle.

@@ -7,7 +7,8 @@
 # Xcode project is generated: with a project in the folder xcodebuild no longer sees the package's
 # own scheme). The others are schemes of the generated project (project.yml). Results are JUnit XML
 # in CI_RESULTS_DIR, coverage is LCOV in CI_COVERAGE_DIR, the full log and the result bundle stay
-# in ci-out/xcode/. RUN_NAME names them instead of the scheme, for a scheme that runs twice.
+# in ci-out/xcode/. RUN_NAME names them instead of the scheme, for a scheme that runs twice. With
+# WAIT_UNTIL_IDLE=1 the UI tests start when the machine has come to rest.
 set -uo pipefail
 scheme=${1:?usage: xcode-tests.sh SCHEME SIMULATOR-ID [nocoverage]}
 simulator=${2:?usage: xcode-tests.sh SCHEME SIMULATOR-ID [nocoverage]}
@@ -52,12 +53,12 @@ counters="$out/DerivedData/Build/ProfileData/$simulator/Coverage.profdata"
 if [ -e "$counters" ]; then mv "$counters" "$counters.previous"; fi
 
 if [ "$scheme" = CouchloomCastUI ]; then
-  # Built first, so that the simulator can come to rest before the tests: just after its first boot, or
-  # beside the compiler, it can stand still for minutes, and then the tests wait in vain.
+  # Built first, so that a simulator that was just booted can come to rest before the tests: it can stand
+  # still for minutes, and then the tests wait in vain.
   xcodebuild build-for-testing "${arguments[@]}" > "$out/$name.log" 2>&1
   status=$?
   if [ "$status" -eq 0 ]; then
-    tools/ci/wait-until-idle.sh
+    if [ "${WAIT_UNTIL_IDLE:-0}" = 1 ]; then tools/ci/wait-until-idle.sh; fi
     xcodebuild test-without-building "${arguments[@]}" -resultBundlePath "$bundle" >> "$out/$name.log" 2>&1
     status=$?
   fi

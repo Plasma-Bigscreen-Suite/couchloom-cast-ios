@@ -29,6 +29,14 @@ import XCTest
     func tap(button text: String, file: StaticString = #filePath, line: UInt = #line) {
         let all = buttons.matching(NSPredicate(format: "label BEGINSWITH %@", text))
         _ = all.firstMatch.waitForExistence(timeout: 20)
+        // One that is on the screen can be covered for a moment, by a sheet that is closing. Scrolling then
+        // would only take it away.
+        let settled = Date() + 2
+        while Date() < settled {
+            let found = all.allElementsBoundByIndex
+            if found.contains(where: \.isHittable) || !found.contains(where: { frame.contains($0.frame) }) { break }
+            usleep(200_000)
+        }
         for attempt in 0..<10 {
             if let front = all.allElementsBoundByIndex.last(where: \.isHittable) { return front.tap() }
             if attempt.isMultiple(of: 2) { swipeUp() } else { sleep(1) }

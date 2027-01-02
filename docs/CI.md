@@ -68,14 +68,20 @@ only. Until then `codeql.yml` analyses the workflows.
 - Xcode: the default of each runner image (26.x on macos-26, 27.x on xcode-27). swift-format is
   part of the Swift toolchain; the lint job uses the one of the Linux image.
 - macOS runners are scarce, so there are two macOS jobs per run at most and nothing else runs on macOS.
-  They take about 32 (`Apple`) and 19 minutes (`iPad`), with 17 UI tests. Each is stopped after 75, on the much slower `xcode-27` runners after 150 minutes.
+  With 56 UI tests they take up to 50 (`Apple`) and 40 minutes (`iPad`). Each is stopped after 75, on the
+  slower `xcode-27` runners after 150 minutes.
 - Every UI test runs twice, on the iPhone and the iPad, so check what needs no whole app in `Tests/Hosted`
   or in the integration level. What keeps the UI tests short is in `Tests/UI/CouchloomCastUITests/Support`:
   `waitForExistence` looks at once (XCTest's own waits a second first), and after a failure the rest of
-  that test class is skipped, so fix the first failure and look again. The app is built first and the tests
-  start when the runner has come to rest (`tools/ci/wait-until-idle.sh`, five minutes at most): a simulator
-  that was just booted can stand still for minutes. A test that hangs is ended after ten
+  that test class is skipped, so fix the first failure and look again. On the iPad the tests
+  wait up to five minutes for the runner to come to rest (`tools/ci/wait-until-idle.sh`): a simulator that
+  was just booted can stand still for minutes. The iPhone's has been up for long enough by then. A test that hangs is ended after ten
   minutes (`tools/ci/xcode-tests.sh`).
+- A load of 100 to 500 on the three processors is the simulator itself. Measured with nothing else of ours
+  running, a boot takes it from 25 to over 500 within five minutes: 120 to 155 processes of iOS wait for a
+  processor at once, and it sinks slowly. The UI tests run one after another on one simulator, and the build
+  is over before they start. Leaving out Xcode's recording was tried: the same tests, in turns on one
+  runner, took 8% less time at the same load, so it stays, because it shows what went wrong.
 - XcodeGen: `XCODEGEN_VERSION` and `XCODEGEN_SHA256` in `apple.yml`.
 - Actions by commit SHA; Dependabot proposes updates weekly after a 7-day cooldown.
 

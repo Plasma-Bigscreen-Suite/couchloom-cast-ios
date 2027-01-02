@@ -156,7 +156,9 @@ extension FakeReceiver {
     }
 
     private func poll(_ id: String) async throws -> LoopbackServer.Reply {
-        for _ in 0..<2500 {
+        // By the clock: on a busy machine each sleep takes far longer than it says.
+        let end = ContinuousClock.now + pairingPoll
+        while true {
             let answer = try lock.withLock { () throws -> LoopbackServer.Reply? in
                 guard let pairing = pairings[id] else { throw Refused("not_found", "Unknown pairing") }
                 if pairing.state == "pending" { return nil }
@@ -168,9 +170,9 @@ extension FakeReceiver {
                 return ok(["state": "approved", "device_id": .string(Self.deviceID), "token": .string(Self.token)])
             }
             if let answer { return answer }
+            if ContinuousClock.now >= end { return ok(["state": "pending"]) }
             try await Task.sleep(for: .milliseconds(10))
         }
-        return ok(["state": "pending"])
     }
 
     // MARK: The session and the state

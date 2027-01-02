@@ -133,13 +133,16 @@
     }
 
     extension QRCodeReader {
-        /// "Reads" the code as soon as it is shown, or nothing; without permission it says so instead.
+        /// "Reads" the code half a second after it is shown, or nothing; without permission it says so instead.
+        /// Not at once, which no camera does: the screen is still sliding in then, and iOS 27 loses the title
+        /// of a screen that is pushed meanwhile.
         static func scripted(_ code: String?, isAllowed: Bool) -> QRCodeReader {
             QRCodeReader { onCode, onProblem in
                 AnyView(
-                    Color.black.onAppear {
+                    Color.black.task {
                         if !isAllowed { return onProblem(.denied) }
-                        if let code { onCode(code) }
+                        try? await Task.sleep(for: .milliseconds(500))
+                        if let code, !Task.isCancelled { onCode(code) }
                     })
             }
         }

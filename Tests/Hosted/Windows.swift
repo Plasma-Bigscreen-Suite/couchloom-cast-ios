@@ -19,10 +19,11 @@ import UIKit
     try result.get()
 }
 
-/// Waits until the condition holds; records an issue when it does not within ten seconds.
+/// Waits until the condition holds; records an issue when it does not within thirty seconds:
+/// a runner can stand still for more than ten.
 @MainActor func eventually(
     _ condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation
 ) async throws {
-    for _ in 0..<1000 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
+    for _ in 0..<3000 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
     #expect(condition(), sourceLocation: sourceLocation)
 }
